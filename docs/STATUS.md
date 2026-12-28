@@ -1,0 +1,45 @@
+# Status — 28 Dec 2026, 15:25 (Cairo)
+
+## Live
+- Web build (static HF Space, free): https://kamalkhaled1983-seba2-el-shilla.static.hf.space
+  Repo: kamalkhaled1983/seba2-el-shilla (static Space, no binaries; rapier wasm is
+  inlined as a data URL by scripts/build-client.mjs).
+- Verified in a real browser: menu renders with the city behind it, solo race starts,
+  physics 0->140 km/h in 5s, all four wheels in contact, braking works, HUD (Arabic,
+  RTL) shows lap/position/time/speed/gear.
+
+## Built
+- Three.js client in public/js (cars, world, physics, game, cameras, input, audio,
+  i18n, network, ui, main), Node+Socket.IO server in server/ (kept for a future
+  dedicated host; the shipped client uses PeerJS P2P rooms instead).
+- 6 cars, garage with turntable + 8 colours + specs, city + circuit maps,
+  4 cameras, keyboard/touch/tilt, AR+EN, quality presets.
+- Android wrapper in android/ (WebViewAssetLoader, package com.storm.seba2elshilla,
+  label «سباق الشلة», landscape) with assets copied by scripts/build-client.mjs.
+- .github/workflows/build-apk.yml builds the APK and publishes a release.
+- docs/apk-build.md, scripts/build-apk.sh.
+
+## Next steps (in order)
+1. If the GitHub password arrives (vault link request_XJ7LAYRVGNKAT3II46TG4CN7CLZ2NV3R):
+   sign in in the cloud browser, create repo `seba2-el-shilla-android` under
+   storm20369, push, let Actions build, report the release APK link.
+2. Otherwise finish the local build:
+   - SDK ready: /workspace/tools/sdk (platforms/android-34, build-tools/34.0.0,
+     platform-tools, licenses). JDK17 at /workspace/tools/jdk. Gradle 8.7 at
+     /workspace/tools/gradle/gradle-8.7.
+   - Run `bash scripts/build-apk.sh` in chunks of ~110s per bash call; gradle needs
+     several calls (daemon + AGP download + compile). APK lands in
+     android/app/build/outputs/apk/debug/app-debug.apk and is copied to
+     /downloads/seba2-el-shilla-v0.1.apk.
+3. Two-phone test of online rooms (PeerJS); verify names, car sync, start, results.
+4. Graphics pass: fog is too strong (scene washes out), buildings need windows/detail,
+   shadows barely visible.
+5. Still missing from his brief: Firebase accounts, mountain map.
+
+## Update 28 Dec 18:50 — local APK build ruled out
+This workspace is on a network volume: every file stat is a round trip. Gradles own
+re-extraction of the Android platform ran 10+ minutes without finishing and single
+directory listings began timing out, so a full Android build cannot complete here.
+The APK needs GitHub Actions (workflow is ready in .github/workflows/build-apk.yml).
+Vault link for the GitHub password: request_XJ7LAYRVGNKAT3II46TG4CN7CLZ2NV3R
+Deliverable today: https://kamalkhaled1983-seba2-el-shilla.static.hf.space

@@ -1,0 +1,239 @@
+import { Game } from './game.js';
+import { UI } from './ui.js';
+import { Network } from './network.js';
+import { loadSettings, saveSettings } from './quality.js';
+import { setLang, t } from './i18n.js';
+
+const settings = loadSettings();
+setLang(settings.lang || 'ar');
+
+const canvas = document.getElementById('scene');
+let net = null;
+let lastOrder = null;
+
+const ui = new UI({
+  settings,
+  hooks: {
+    onSolo: () => startSolo(),
+    onCarChange: (carId, color) => {
+      settings.carId = carId;
+      settings.color = color;
+      persist();
+      if (net && net.playerId) net.updateProfile(profile());
+      if (!game.running || game.mode === 'demo') game.startDemo('city', carId, color);
+    },
+    onCamera: () => {
+      const mode = game.cameraRig.nextMode();
+      settings.camera = mode;
+      persist();
+    },
+    onPause: (on) => game.pause(on),
+    onQuit: () => leaveRace(),
+    onBackToLobby: () => {
+      if (net && net.room) {
+        ui.show('screen-lobby');
+        ui.renderLobby(net.room, net.playerId);
+      } else {
+        ui.show('screen-menu');
+        startDemo();
+      }
+    }
+  }
+});
+
+const game = new Game({
+  canvas,
+  settings,
+  hooks: {
+    onHud: (state) => {
+      if (ui.currentScreen === 'race') ui.updateHud(state);
+    },
+    onLap: () => {},
+    onFinish: (result) => {
+      if (game.mode === 'online' && net) {
+        net.sendFinish(result.time);
+        ui.showResults(lastOrder || [{ id: net.playerId, name: settings.name || t('you'), time: result.time }], net.playerId, result.time);
+      } else {
+        ui.showResults([{ id: 'me', name: settings.name || t('you'), time: result.time }], 'me', result.time);
+      }
+    },
+    onCamera: () => {},
+    onState: (state) => {
+      if (net) net.sendState(state);
+    }
+  }
+});
+
+function errText(code) {
+  if (code === 'ROOM_NOT_FOUND' || code === 'peer-unavailable') return t('roomNotFound');
+  if (code === 'PEER_UNAVAILABLE') return 'المتصفح مش بيدعم الاتصال المباشر';
+  if (code === 'TIMEOUT') return 'الاتصال أخد وقت طويل، جرّب تاني';
+  return t('roomNotFound');
+}
+
+function persist() {
+  saveSettings(settings);
+}
+
+function profile() {
+  return {
+    name: (settings.name || '').trim() || 'لاعب',
+    carId: settings.carId,
+    color: settings.color
+  };
+}
+
+function startDemo() {
+  game.setMap(settings.mapId || 'city');
+  game.startDemo('city', settings.carId, settings.color);
+  game.cameraRig.setMode('cinematic');
+}
+
+function startSolo() {
+  game.setMap(settings.mapId || 'city');
+  game.startRace({ mode: 'solo', laps: 2, carId: settings.carId, color: settings.color });
+  ui.show('screen-race');
+}
+
+function startOnlineRace(payload) {
+  const room = net.room;
+  const mapId = (payload && payload.mapId) || (room && room.mapId) || 'city';
+  const laps = (payload && payload.laps) || (room && room.laps) || 2;
+  game.setMap(mapId);
+  game.startRace({ mode: 'online', laps, carId: settings.carId, color: settings.color, playerId: net.playerId });
+  if (room && room.players) {
+    room.players.forEach((p, i) => {
+      if (p.id !== net.playerId) game.addRemotePlayer(p.id, p);
+    });
+  }
+  ui.show('screen-race');
+}
+
+function leaveRace() {
+  game.pause(false);
+  if (net && net.room) {
+    ui.show('screen-lobby');
+    ui.renderLobby(net.room, net.playerId);
+  } else {
+    ui.show('screen-menu');
+    startDemo();
+  }
+}
+
+function ensureNet() {
+  if (net) return net;
+  net = new Network();
+  net.on('connect', () => ui.setNetStatus(t('connected'), true));
+  net.on('disconnect', () => ui.setNetStatus(t('disconnected'), false));
+  net.on('lobby', (room) => {
+    ui.renderLobby(room, net.playerId);
+    if (ui.currentScreen !== 'race' && ui.currentScreen !== 'lobby') ui.show('screen-lobby');
+  });
+  net.on('start', (payload) => startOnlineRace(payload));
+  net.on('snapshot', (snap) => game.applySnapshot(snap));
+  net.on('finished', (payload) => {
+    lastOrder = payload.order || lastOrder;
+    if (ui.currentScreen === 'results') ui.showResults(lastOrder, net.playerId, game.finishTime);
+  });
+  return net;
+}
+
+document.getElementById('inputName').addEventListener('input', (e) => {
+  settings.name = e.target.value;
+  persist();
+  if (net && net.playerId) net.updateProfile(profile());
+});
+
+document.getElementById('btnCreate').addEventListener('click', () => {
+  const n = ensureNet();
+  ui.error('');
+  const mapId = document.getElementById('selectMap').value;
+  const laps = Number(document.getElementById('selectLaps').value) || 2;
+  settings.mapId = mapId;
+  persist();
+  n.createRoom(profile(), mapId, laps, (res) => {
+    if (!res || !res.ok) {
+      ui.error(errText(res && res.error));
+      return;
+    }
+    ui.renderLobby(res.room, n.playerId);
+    ui.show('screen-lobby');
+    ui.setNetStatus('P2P', true);
+  });
+});
+
+document.getElementById('btnJoin').addEventListener('click', () => {
+  const code = document.getElementById('inputCode').value.trim().toUpperCase();
+  if (code.length < 4) return;
+  const n = ensureNet();
+  ui.error('');
+  n.joinRoom(code, profile(), (res) => {
+    if (!res || !res.ok) {
+      ui.error(errText(res && res.error));
+      return;
+    }
+    ui.renderLobby(res.room, n.playerId);
+    ui.show('screen-lobby');
+    ui.setNetStatus('P2P', true);
+  });
+});
+
+document.getElementById('btnStart').addEventListener('click', () => {
+  if (!net) return;
+  net.startRace((res) => {
+    if (res && !res.ok) ui.error(t('hostOnly'));
+  });
+});
+
+document.getElementById('btnReady').addEventListener('click', () => {
+  if (!net) return;
+  net.updateProfile({ ready: true });
+});
+
+const leaveBtn = document.getElementById('btnLeave');
+if (leaveBtn) leaveBtn.addEventListener('click', () => {
+  if (net) net.leave();
+  ui.show('screen-menu');
+  startDemo();
+});
+const lobbyLeave = document.getElementById('btnLobbyLeave');
+if (lobbyLeave) lobbyLeave.addEventListener('click', () => {
+  if (net) net.leave();
+  ui.show('screen-menu');
+  startDemo();
+});
+
+ui.bindSettings(settings, (key, value) => {
+  if (key === 'quality') {
+    game.setQuality(value);
+  } else if (key === 'lang') {
+    ui.setLang(value);
+  } else if (key === 'camera') {
+    game.cameraRig.setMode(value);
+  } else if (key === 'sound') {
+    game.audio.setEnabled(value);
+  } else if (key === 'tilt') {
+    game.input.tiltEnabled = value;
+  }
+  settings[key] = value;
+  persist();
+});
+
+async function boot() {
+  ui.setLoadProgress(0.15);
+  document.getElementById('inputName').value = settings.name || '';
+  await game.init();
+  ui.setLoadProgress(0.5);
+  game.setMap(settings.mapId || 'city');
+  ui.setLoadProgress(0.75);
+  startDemo();
+  ui.refreshText();
+  ui.show('screen-menu');
+  ui.setLoadProgress(1);
+  window.__seba2 = { game, ui, settings };
+}
+
+boot().catch((err) => {
+  const text = document.getElementById('loadText');
+  if (text) text.textContent = `خطأ في التحميل: ${err && err.message ? err.message : err}`;
+});
