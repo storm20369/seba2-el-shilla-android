@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { AfterimagePass } from 'three/addons/postprocessing/AfterimagePass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GameWorld } from './world.js';
+import { buildMountain } from './mountain.js';
 import { Vehicle, RemoteCar, initPhysics } from './physics.js';
 import { buildCarMesh, carById } from './cars.js';
 import { CameraRig } from './cameras.js';
@@ -45,7 +46,7 @@ export class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.85;
     this.renderer.shadowMap.enabled = !!this.quality.shadows;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -77,7 +78,7 @@ export class Game {
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
     if (this.quality.bloom) {
-      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.55, 0.6, 0.82);
+      this.bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.35, 1.05);
       this.composer.addPass(this.bloomPass);
     }
     if (this.quality.motionBlur) {
@@ -98,7 +99,12 @@ export class Game {
     this.composer.setSize(w, h);
   }
 
-  setMap(mapId, weather = {}) {
+  weatherOptions() {
+    const w = this.settings.weather || 'day';
+    return { night: w === 'night', rain: w === 'rain' };
+  }
+
+  setMap(mapId, weather = null) {
     if (this.world) this.world.dispose();
     if (this.playerVehicle) {
       this.playerVehicle.dispose();
@@ -116,12 +122,17 @@ export class Game {
       physicsWorld: this.physics,
       quality: this.quality
     });
-    const built = mapId === 'circuit' ? this.world.buildCircuit() : this.world.buildCity();
+    const built = mapId === 'circuit'
+      ? this.world.buildCircuit()
+      : mapId === 'mountain'
+        ? buildMountain(this.world)
+        : this.world.buildCity();
     this.checkpoints = built.checkpoints;
     this.startPosition = built.startPosition;
     this.startHeading = built.startHeading;
-    if (weather.night) this.world.setNight(true);
-    if (weather.rain && this.quality.rain) this.world.addRain();
+    const opts = weather || this.weatherOptions();
+    if (opts.night) this.world.setNight(true);
+    if (opts.rain && this.quality.rain) this.world.addRain();
     this.world.updateCheckpointVisual(0);
     return built;
   }

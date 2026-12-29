@@ -187,6 +187,11 @@ export class UI {
     camera.value = settings.camera || 'chase';
     sound.checked = !!settings.sound;
     tilt.checked = !!settings.tilt;
+    const weather = this.el('setWeather');
+    if (weather) {
+      weather.value = settings.weather || 'day';
+      weather.addEventListener('change', () => onChange('weather', weather.value));
+    }
     quality.addEventListener('change', () => onChange('quality', quality.value));
     lang.addEventListener('change', () => onChange('lang', lang.value));
     camera.addEventListener('change', () => onChange('camera', camera.value));
@@ -264,7 +269,7 @@ export class UI {
     this.lastRoom = room;
     this.lastPlayerId = playerId;
     this.el('lobbyCode').textContent = room.code;
-    const mapName = room.mapId === 'circuit' ? t('circuit') : t('city');
+    const mapName = room.mapId === 'circuit' ? t('circuit') : room.mapId === 'mountain' ? t('mountain') : t('city');
     this.el('lobbyMap').textContent = `${mapName} · ${room.laps} ${t('laps')}`;
     this.el('lobbyPlayers').innerHTML = room.players
       .map((p) => {

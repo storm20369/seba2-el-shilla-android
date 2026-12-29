@@ -178,10 +178,10 @@ export function buildCarMesh(def, colorHex, options = {}) {
 
   const paint = new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(colorHex),
-    metalness: 0.55,
-    roughness: 0.28,
+    metalness: 0.72,
+    roughness: 0.2,
     clearcoat: 1,
-    clearcoatRoughness: 0.06,
+    clearcoatRoughness: 0.03,
     envMapIntensity: 1.15
   });
   const body = new THREE.Mesh(makeBodyGeometry(def), paint);

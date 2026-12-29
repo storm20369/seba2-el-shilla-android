@@ -43,3 +43,11 @@ directory listings began timing out, so a full Android build cannot complete her
 The APK needs GitHub Actions (workflow is ready in .github/workflows/build-apk.yml).
 Vault link for the GitHub password: request_XJ7LAYRVGNKAT3II46TG4CN7CLZ2NV3R
 Deliverable today: https://kamalkhaled1983-seba2-el-shilla.static.hf.space
+
+## Update 28 Dec 19:04 — APK shipped
+Repo: https://github.com/storm20369/seba2-el-shilla-android (public)
+Release v0.1: https://github.com/storm20369/seba2-el-shilla-android/releases/download/v0.1/seba2-el-shilla-v0.1.apk
+Built by .github/workflows/build-apk.yml on the first push; every push to main rebuilds
+and publishes v0.<run number>. Token for the account is at /workspace/.gh_token (do not
+commit it). APK verified: manifest, package com.storm.seba2elshilla, Arabic label in
+resources, 34 client assets bundled. Not yet launched on a real Android device.

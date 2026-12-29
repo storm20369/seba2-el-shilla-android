@@ -34,6 +34,7 @@ export function loadSettings() {
     camera: 'chase',
     sound: true,
     tilt: false,
+    weather: 'day',
     name: '',
     carId: 'supercar',
     color: '#c92a2a'

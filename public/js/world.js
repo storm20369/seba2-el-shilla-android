@@ -52,14 +52,14 @@ export class GameWorld {
   buildSky({ night = false, rain = false } = {}) {
     this.night = night;
     const sky = new Sky();
-    sky.scale.setScalar(8000);
+    sky.scale.setScalar(1700);
     const uniforms = sky.material.uniforms;
-    uniforms.turbidity.value = night ? 6 : 8;
-    uniforms.rayleigh.value = night ? 0.6 : 1.8;
-    uniforms.mieCoefficient.value = 0.005;
+    uniforms.turbidity.value = night ? 4 : 3.2;
+    uniforms.rayleigh.value = night ? 0.8 : 2.6;
+    uniforms.mieCoefficient.value = 0.003;
     uniforms.mieDirectionalG.value = 0.82;
     const sun = new THREE.Vector3();
-    const elevation = night ? -4 : 16;
+    const elevation = night ? -4 : 34;
     const azimuth = 145;
     const phi = THREE.MathUtils.degToRad(90 - elevation);
     const theta = THREE.MathUtils.degToRad(azimuth);
@@ -77,41 +77,46 @@ export class GameWorld {
     this.scene.environmentIntensity = this.quality.envIntensity ?? 1;
     pmrem.dispose();
 
-    const hemi = new THREE.HemisphereLight(night ? 0x2a3550 : 0xbcd4ff, night ? 0x101014 : 0x3a3a30, night ? 0.35 : 0.85);
+    const hemi = new THREE.HemisphereLight(night ? 0x2a3550 : 0xbcd4ff, night ? 0x101014 : 0x3a3a30, night ? 0.3 : 0.35);
     this.scene.add(hemi);
     this.lights.push(hemi);
 
-    const dir = new THREE.DirectionalLight(night ? 0x8899cc : 0xfff2d6, night ? 0.35 : 2.1);
+    const dir = new THREE.DirectionalLight(night ? 0x8fa3d0 : 0xfff1d0, night ? 0.35 : 2.2);
     dir.position.set(120, 180, 80);
     dir.castShadow = !!this.quality.shadows;
     if (dir.castShadow) {
       dir.shadow.mapSize.set(this.quality.shadowMapSize, this.quality.shadowMapSize);
       dir.shadow.camera.near = 1;
       dir.shadow.camera.far = 620;
-      dir.shadow.camera.left = -260;
-      dir.shadow.camera.right = 260;
-      dir.shadow.camera.top = 260;
-      dir.shadow.camera.bottom = -260;
-      dir.shadow.bias = -0.0006;
+      dir.shadow.camera.left = -190;
+      dir.shadow.camera.right = 190;
+      dir.shadow.camera.top = 190;
+      dir.shadow.camera.bottom = -190;
+      dir.shadow.bias = -0.0004;
+      dir.shadow.normalBias = 0.03;
     }
     this.scene.add(dir);
     this.sun = dir;
     this.lights.push(dir);
 
-    const fogColor = night ? 0x0a1020 : rain ? 0x9aa4ae : 0xc8d6e5;
-    this.scene.fog = new THREE.Fog(fogColor, night ? 40 : 90, this.quality.fogFar);
-    this.scene.background = null;
+    const fogColor = night ? 0x0a1020 : rain ? 0x93a5b4 : 0xa8c0d4;
+    const near = night ? 90 : 380;
+    this.scene.fog = new THREE.Fog(fogColor, near, this.quality.fogFar * 2.1);
+    this.scene.environmentIntensity = (this.quality.envIntensity ?? 1) * 0.5;
+    this.scene.background = new THREE.Color(night ? 0x05080f : rain ? 0x8d9dab : 0x7fb2e0);
     return { sky, sun: dir };
   }
 
   groundPlane(size, color = ASPHALT) {
     const geo = new THREE.PlaneGeometry(size, size);
     geo.rotateX(-Math.PI / 2);
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshPhysicalMaterial({
       color,
-      roughness: 0.42,
-      metalness: 0.25,
-      envMapIntensity: 1.1
+      roughness: 0.45,
+      metalness: 0.22,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.3,
+      envMapIntensity: 0.8
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = !!this.quality.shadows;
@@ -195,6 +200,51 @@ export class GameWorld {
     this.lampMat = lampMat;
   }
 
+  makeFacadeTexture() {
+    const size = 256;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#8f98a6';
+    ctx.fillRect(0, 0, size, size);
+    const em = document.createElement('canvas');
+    em.width = size;
+    em.height = size;
+    const ectx = em.getContext('2d');
+    ectx.fillStyle = '#000000';
+    ectx.fillRect(0, 0, size, size);
+    const cols = 6;
+    const rows = 8;
+    const pad = 6;
+    const cw = size / cols;
+    const ch = size / rows;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const x = c * cw + pad;
+        const y = r * ch + pad;
+        const w = cw - pad * 2;
+        const h = ch - pad * 1.6;
+        ctx.fillStyle = '#5f6b7a';
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#4a5461';
+        ctx.fillRect(x, y + h - 2, w, 2);
+        if (Math.random() > 0.45) {
+          const warm = Math.random() > 0.25;
+          ectx.fillStyle = warm ? '#ffcf86' : '#a9d4ff';
+          ectx.fillRect(x, y, w, h);
+        }
+      }
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    const emissive = new THREE.CanvasTexture(em);
+    emissive.colorSpace = THREE.SRGBColorSpace;
+    emissive.wrapS = emissive.wrapT = THREE.RepeatWrapping;
+    return { map, emissive };
+  }
+
   buildCity() {
     this.mapId = 'city';
     this.buildSky({ night: false, rain: false });
@@ -205,7 +255,17 @@ export class GameWorld {
     const roadHalf = 9;
     const gridN = 4;
     const buildingGeo = new THREE.BoxGeometry(1, 1, 1);
-    const buildingMat = new THREE.MeshStandardMaterial({ color: 0x8b95a3, roughness: 0.55, metalness: 0.25, envMapIntensity: 1 });
+    const facade = this.makeFacadeTexture();
+    const buildingMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa4b2,
+      roughness: 0.48,
+      metalness: 0.3,
+      envMapIntensity: 1.15,
+      map: facade.map,
+      emissiveMap: facade.emissive,
+      emissive: 0xffd9a0,
+      emissiveIntensity: 0.55
+    });
     const maxBuildings = this.quality.buildings;
     const buildings = new THREE.InstancedMesh(buildingGeo, buildingMat, maxBuildings);
     buildings.castShadow = !!this.quality.shadows;
