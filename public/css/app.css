@@ -220,6 +220,7 @@ html[dir="ltr"] .icon-btn[data-back] { transform: scaleX(1); }
   pointer-events: auto;
 }
 .exit-btn { font-size: 20px; }
+.action-btn { font-size: 20px; background: rgba(255, 120, 60, 0.28); }
 
 .touch-controls { position: absolute; inset-inline: 0; bottom: 96px; display: none; justify-content: space-between; padding: 0 16px; }
 body.touch .hud-vitals {
@@ -264,6 +265,7 @@ body.touch .hud-vitals {
   pointer-events: auto;
 }
 .exit-btn { font-size: 20px; }
+.action-btn { font-size: 20px; background: rgba(255, 120, 60, 0.28); }
 
 .touch-controls { display: flex; }
 .steer-wheel {

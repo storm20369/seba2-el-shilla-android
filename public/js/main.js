@@ -30,6 +30,7 @@ const ui = new UI({
     onPause: (on) => game.pause(on),
     onQuit: () => leaveRace(),
     onInteract: () => game.toggleVehicle(),
+    onAction: () => game.doAction(),
     onLeaveRoom: () => {
       if (net) net.leave();
       ui.show('screen-menu');
@@ -75,6 +76,11 @@ const game = new Game({
     onMode: () => {},
     onMessage: (code) => {
       if (code === 'TOO_FAR') ui.toast('قرّب من العربية الأول');
+      else if (code === 'NEED_FOOT') ui.toast('انزل من العربية الأول');
+      else if (code === 'ROBBED_RAN') ui.toast('خدت الفلوس… والراجل جري');
+      else if (code === 'ROBBED_FIGHT') ui.toast('خدت الفلوس… وهو هيرد عليك');
+      else if (code === 'STOLEN') ui.toast('سقت العربية… والسواق جري');
+      else if (code === 'NOTHING_NEAR') ui.toast('مفيش حد قريب');
     },
     onQuality: (quality) => {
       settings.quality = quality;

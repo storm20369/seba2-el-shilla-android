@@ -13,6 +13,7 @@ import { InputManager } from './input.js';
 import { EngineAudio } from './audio.js';
 import { Minimap } from './minimap.js';
 import { Character } from './character.js';
+import { NpcSystem } from './npc.js';
 import { QUALITY_PRESETS } from './quality.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -50,6 +51,7 @@ export class Game {
     this.character = null;
     this.dead = false;
     this.respawnAt = 0;
+    this.npcs = null;
   }
 
   async init() {
@@ -80,6 +82,7 @@ export class Game {
     };
     this.input.onReset = () => this.resetCar();
     this.input.onInteract = () => this.toggleVehicle();
+    this.input.onAction = () => this.doAction();
 
     this.audio = new EngineAudio();
     this.audio.setEnabled(!!this.settings.sound);
@@ -156,6 +159,25 @@ export class Game {
     if (opts.rain && this.quality.rain) this.world.addRain();
     this.world.updateCheckpointVisual(0);
     if (this.minimap) this.minimap.setMap(mapId);
+    if (this.npcs) {
+      this.npcs.dispose();
+      this.npcs = null;
+    }
+    if (mapId === 'city' || mapId === 'circuit') {
+      const roads = [];
+      for (let k = -3; k <= 3; k++) {
+        roads.push({ x: k * 62, z: 0, dirX: 0, dirZ: 1 });
+        roads.push({ x: 0, z: k * 62, dirX: 1, dirZ: 0 });
+      }
+      this.npcs = new NpcSystem({
+        RAPIER: this.RAPIER,
+        world: this.physics,
+        scene: this.scene,
+        count: this.quality.trees > 150 ? 12 : 7,
+        traffic: 5,
+        roads
+      });
+    }
     return built;
   }
 
@@ -325,6 +347,27 @@ export class Game {
     if (this.hooks.onMode) this.hooks.onMode('car');
   }
 
+  doAction() {
+    if (!this.npcs || this.dead) return;
+    if (this.controlMode !== 'foot' || !this.character) {
+      if (this.hooks.onMessage) this.hooks.onMessage('NEED_FOOT');
+      return;
+    }
+    const pos = this.character.position();
+    const robbed = this.npcs.rob(pos);
+    if (robbed) {
+      this.money += robbed.money;
+      if (this.hooks.onMessage) this.hooks.onMessage(robbed.type === 'normal' || robbed.type === 'runner' ? 'ROBBED_RAN' : 'ROBBED_FIGHT');
+      return;
+    }
+    const stolen = this.npcs.stealVehicle(pos);
+    if (stolen) {
+      if (this.hooks.onMessage) this.hooks.onMessage('STOLEN');
+      return;
+    }
+    if (this.hooks.onMessage) this.hooks.onMessage('NOTHING_NEAR');
+  }
+
   damage(amount, source) {
     if (this.dead || this.health <= 0) return;
     this.health = Math.max(0, this.health - amount);
@@ -449,6 +492,9 @@ export class Game {
       this.afterimagePass.uniforms.damp.value = Math.min(0.82, 0.55 + speedKmh / 900);
     }
     if (this.world && this.world.rain) this.world.updateRain(rawDt, pos);
+    if (this.npcs) {
+      this.npcs.update(rawDt, pos, (dmg) => this.damage(dmg, 'npc'));
+    }
     const mmNow = performance.now();
     if (this.minimap && mmNow - this.lastMinimap > 100) {
       this.lastMinimap = mmNow;

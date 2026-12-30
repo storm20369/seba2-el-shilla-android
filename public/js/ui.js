@@ -177,6 +177,9 @@ export class UI {
     document.querySelectorAll('[data-back]').forEach((btn) => {
       btn.addEventListener('click', () => this.show(`screen-${btn.getAttribute('data-back')}`));
     });
+    on('btnAction', () => {
+      if (this.hooks.onAction) this.hooks.onAction();
+    });
     on('btnExitCar', () => {
       if (this.hooks.onInteract) this.hooks.onInteract();
     });
