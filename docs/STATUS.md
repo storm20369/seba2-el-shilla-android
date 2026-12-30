@@ -80,3 +80,10 @@ results card in Arabic RTL, audio hook error-free. Horizon band still pale; Fire
 - `NpcSystem.stealVehicle()` within 4.5 m: taxi stops, driver line sprite above the car.
 - Verified in the live preview: money 0 -> 303, follow lines in order, driver line on the stolen taxi.
 - NOT yet: driving a stolen taxi, weapons, police, den/shop/bank, handcuffs, jail.
+
+## v0.8 — stage 3b (stolen vehicles are drivable)
+- `carById('taxi')` / `carById('tuktuk')` defs (hidden from the garage menu) with roof sign and 3-wheel mesh.
+- `game.takeVehicle(stolen)`: the stolen taxi/tuktuk is removed from traffic and replaced with a real drivable Vehicle at the same spot; the player's old car is parked and the player is put in the stolen one.
+- Traffic lane jitter reduced to +/-8 m so taxis stay on the roads.
+- Verified deterministically (manual physics steps): sedan 17.7 m/59 km/h, taxi 13.1 m/42, tuktuk 13.9 m/43 in 2.5 s; steal path -> controlMode car, def taxi, 25.6 m/69 km/h; tuktuk 15.4 m/52 km/h.
+- Still missing: weapons, police, den/jewellery/bank, handcuffs, jail (stage 4).

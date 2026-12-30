@@ -138,6 +138,11 @@ export class Game {
       this.scene.remove(this.playerMesh);
       this.playerMesh = null;
     }
+    for (const p of this.parkedCars || []) {
+      p.vehicle.dispose();
+      if (p.mesh) this.scene.remove(p.mesh);
+    }
+    this.parkedCars = [];
     this.scene.clear();
     this.world = new GameWorld({
       scene: this.scene,
@@ -362,10 +367,46 @@ export class Game {
     }
     const stolen = this.npcs.stealVehicle(pos);
     if (stolen) {
+      this.takeVehicle(stolen);
       if (this.hooks.onMessage) this.hooks.onMessage('STOLEN');
       return;
     }
     if (this.hooks.onMessage) this.hooks.onMessage('NOTHING_NEAR');
+  }
+
+  takeVehicle(stolen) {
+    const def = carById(stolen.kind === 'tuktuk' ? 'tuktuk' : 'taxi');
+    const color = stolen.kind === 'tuktuk' ? '#1f9d55' : '#f2c200';
+    if (stolen.veh) this.npcs.removeVehicle(stolen.veh);
+    if (this.character) {
+      this.character.dispose();
+      this.character = null;
+    }
+    if (this.playerVehicle) {
+      this.playerVehicle.setInput({ throttle: 0, brake: 1, steer: 0, handbrake: true });
+      this.parkedCars.push({ vehicle: this.playerVehicle, mesh: this.playerMesh });
+    }
+    this.playerVehicle = new Vehicle({
+      RAPIER: this.RAPIER,
+      world: this.physics,
+      def,
+      spawn: { x: stolen.x, y: 0.9, z: stolen.z },
+      heading: stolen.heading || 0,
+      color
+    });
+    this.playerMesh = buildCarMesh(def, color, { quality: this.settings.quality });
+    this.playerMesh.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = !!this.quality.shadows;
+        o.receiveShadow = !!this.quality.shadows;
+      }
+    });
+    this.scene.add(this.playerMesh);
+    this.audio.setCar(def);
+    this.carDef = def;
+    this.controlMode = 'car';
+    if (this.hooks.onMode) this.hooks.onMode('car');
+    return this.playerVehicle;
   }
 
   damage(amount, source) {

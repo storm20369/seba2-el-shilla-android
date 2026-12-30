@@ -182,6 +182,17 @@ class Pedestrian {
     if (this.bubble) this.bubble.position.set(p.x, p.y + 1.5, p.z);
   }
 
+  removeVehicle(veh) {
+    const i = this.traffic.indexOf(veh);
+    if (i >= 0) this.traffic.splice(i, 1);
+    this.scene.remove(veh.group);
+    if (veh.bubble) {
+      veh.bubble.material.map.dispose();
+      veh.bubble.material.dispose();
+      veh.bubble = null;
+    }
+  }
+
   dispose() {
     this.scene.remove(this.mesh);
     if (this.bubble) this.scene.remove(this.bubble);
@@ -250,8 +261,8 @@ export class NpcSystem {
       const vehicle = {
         group,
         kind: isTaxi ? 'taxi' : 'tuktuk',
-        x: lane.x + (Math.random() - 0.5) * 40,
-        z: lane.z + (Math.random() - 0.5) * 40,
+        x: lane.x + (Math.random() - 0.5) * 8,
+        z: lane.z + (Math.random() - 0.5) * 8,
         dirX: lane.dirX,
         dirZ: lane.dirZ,
         speed: 7 + Math.random() * 4,
@@ -354,7 +365,18 @@ export class NpcSystem {
     v.bubble.position.set(0, 3.6, 0);
     v.group.add(v.bubble);
     v.bubbleTimer = 3.5;
-    return { kind: v.kind, x: v.x, z: v.z, line: v.line };
+    return { kind: v.kind, x: v.x, z: v.z, line: v.line, heading: Math.atan2(v.dirX, v.dirZ), veh: v };
+  }
+
+  removeVehicle(veh) {
+    const i = this.traffic.indexOf(veh);
+    if (i >= 0) this.traffic.splice(i, 1);
+    this.scene.remove(veh.group);
+    if (veh.bubble) {
+      veh.bubble.material.map.dispose();
+      veh.bubble.material.dispose();
+      veh.bubble = null;
+    }
   }
 
   dispose() {

@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { CARS, COLORS, buildCarMesh, setCarColor } from './cars.js';
+
+const GARAGE_CARS = CARS.filter((c) => !c.hidden);
 import { t, localized, setLang, getLang } from './i18n.js';
 
 class GaragePreview {
@@ -95,7 +97,7 @@ export class UI {
     this.hooks = hooks || {};
     this.currentScreen = 'loading';
     this.preview = null;
-    this.garageIndex = Math.max(0, CARS.findIndex((c) => c.id === settings.carId));
+    this.garageIndex = Math.max(0, GARAGE_CARS.findIndex((c) => c.id === settings.carId));
     this.garageColor = settings.color;
     this.bindNav();
   }
@@ -233,7 +235,7 @@ export class UI {
   }
 
   renderGarage() {
-    const def = CARS[this.garageIndex];
+    const def = GARAGE_CARS[this.garageIndex];
     this.el('garageName').textContent = localized({ en: def.en, ar: def.ar });
     this.el('garageDesc').textContent = localized(def.desc);
     const specs = [
@@ -259,7 +261,7 @@ export class UI {
       });
     });
 
-    this.el('garageCars').innerHTML = CARS
+    this.el('garageCars').innerHTML = GARAGE_CARS
       .map((c, i) => `<button class="car-chip ${i === this.garageIndex ? 'active' : ''}" data-index="${i}">${localized({ en: c.en, ar: c.ar })}</button>`)
       .join('');
     this.el('garageCars').querySelectorAll('.car-chip').forEach((btn) => {

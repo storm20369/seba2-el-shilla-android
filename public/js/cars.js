@@ -106,6 +106,38 @@ export const CARS = [
     sound: { base: 84, type: 'sawtooth', harmonics: [1, 2, 3.02, 4.2], gain: 0.13 },
     stats: { speed: 84, accel: 82, handling: 94, brake: 96 },
     desc: { en: 'Race-bred aero and brakes. Sticks in fast corners.', ar: 'ديناميكية سباق وفرامل قوية، ثبات عالي في السرعات.' }
+  },
+  {
+    id: 'taxi',
+    en: 'Taxi', ar: 'تاكسي',
+    hidden: true, roofSign: true,
+    mass: 1500, engineForce: 2200, brakeForce: 38, steerMax: 0.6,
+    topSpeed: 180, gripFront: 2.2, gripRear: 2.1,
+    halfWidth: 0.95, halfHeight: 0.5, halfLength: 2.2,
+    wheelRadius: 0.33, wheelbase: 1.4, trackWidth: 0.82,
+    suspension: { stiffness: 34, travel: 0.32, rest: 0.18, damp: 0.85 },
+    profile: [[-1, 0.12], [-1, 0.58], [-0.86, 0.72], [-0.55, 0.76], [-0.38, 0.98], [0.14, 1], [0.34, 0.78], [0.74, 0.72], [0.96, 0.58], [1, 0.34], [1, 0.12]],
+    cabin: { z0: -0.58, z1: 0.42, y0: 0.62, y1: 0.99, inset: 0.06 },
+    wing: 'none', exhaust: 1,
+    sound: { base: 70, type: 'sawtooth', harmonics: [1, 2, 3], gain: 0.1 },
+    stats: { speed: 46, accel: 52, handling: 58, brake: 56 },
+    desc: { en: 'A street taxi. Not fast, but it is yours now.', ar: 'تاكسي الشارع. مش سريع، بس بقى بتاعك.' }
+  },
+  {
+    id: 'tuktuk',
+    en: 'Tuk-tuk', ar: 'توك توك',
+    hidden: true, threeWheel: true,
+    mass: 420, engineForce: 900, brakeForce: 20, steerMax: 0.8,
+    topSpeed: 70, gripFront: 1.8, gripRear: 1.7,
+    halfWidth: 0.62, halfHeight: 0.52, halfLength: 1.35,
+    wheelRadius: 0.24, wheelbase: 0.85, trackWidth: 0.56,
+    suspension: { stiffness: 26, travel: 0.24, rest: 0.14, damp: 0.7 },
+    profile: [[-1, 0.1], [-1, 0.72], [-0.7, 0.9], [0.3, 0.92], [0.62, 0.6], [0.9, 0.42], [1, 0.28], [1, 0.1]],
+    cabin: { z0: -0.5, z1: 0.5, y0: 0.62, y1: 0.92, inset: 0.05 },
+    wing: 'none', exhaust: 1,
+    sound: { base: 120, type: 'square', harmonics: [1, 1.98, 3.1], gain: 0.09 },
+    stats: { speed: 26, accel: 40, handling: 50, brake: 34 },
+    desc: { en: 'Three wheels and a lot of noise.', ar: 'تلات عجلات وصوت عالي.' }
   }
 ];
 
@@ -255,6 +287,13 @@ export function buildCarMesh(def, colorHex, options = {}) {
     }
   }
 
+  if (def.roofSign) {
+    const signMat = new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xffe08a, emissiveIntensity: 1.1, roughness: 0.4 });
+    const sign = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.2, 0.34, 2, 0.05), signMat);
+    sign.position.set(0, def.halfHeight + 0.16, -0.1);
+    group.add(sign);
+  }
+
   const exhaustMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.3, metalness: 1 });
   for (let i = 0; i < (def.exhaust || 2); i++) {
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.14, 10), exhaustMat);
@@ -268,12 +307,18 @@ export function buildCarMesh(def, colorHex, options = {}) {
   const rimColor = 0xcfd4d9;
   const wb = def.wheelbase;
   const tw = def.trackWidth;
-  const positions = [
-    { x: -tw, z: wb, front: true },
-    { x: tw, z: wb, front: true },
-    { x: -tw, z: -wb, front: false },
-    { x: tw, z: -wb, front: false }
-  ];
+  const positions = def.threeWheel
+    ? [
+        { x: 0, z: wb, front: true },
+        { x: -tw, z: -wb, front: false },
+        { x: tw, z: -wb, front: false }
+      ]
+    : [
+        { x: -tw, z: wb, front: true },
+        { x: tw, z: wb, front: true },
+        { x: -tw, z: -wb, front: false },
+        { x: tw, z: -wb, front: false }
+      ];
   for (const p of positions) {
     const wheel = buildWheel(def.wheelRadius, 0.26, rimColor);
     wheel.position.set(p.x, -def.halfHeight + def.wheelRadius * 0.55, p.z);
