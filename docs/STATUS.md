@@ -72,3 +72,11 @@ https://github.com/storm20369/seba2-el-shilla-android/releases/download/v0.3/seb
 Added: adaptive quality (live preset stepping + Settings toggle), lap/best-lap timing and results
 summary, gear-shift sound, sky/fog retune + gradient sky. Verified adaptive stepping (medium->low),
 results card in Arabic RTL, audio hook error-free. Horizon band still pale; Firebase still pending.
+
+## v0.7 — stage 3a (people and street vehicles)
+- `public/js/npc.js`: NpcSystem with 12 pedestrians (7 on low quality), 5 taxis/tuk-tuks with drivers.
+- Robbery on foot: `game.doAction()` (key F / ✊ button) -> `NpcSystem.rob()` within 2.6 m, 60-400 EGP into `game.money`; victim flees or fights back (real damage via `game.damage`).
+- Follow lines escalate after 2 s and 5.5 s of staying within 3.6 m; fighters/thugs turn hostile.
+- `NpcSystem.stealVehicle()` within 4.5 m: taxi stops, driver line sprite above the car.
+- Verified in the live preview: money 0 -> 303, follow lines in order, driver line on the stolen taxi.
+- NOT yet: driving a stolen taxi, weapons, police, den/shop/bank, handcuffs, jail.
