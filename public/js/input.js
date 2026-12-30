@@ -21,6 +21,7 @@ export class InputManager {
       if (e.code === 'Escape' && this.onPause) this.onPause();
       if (e.code === 'KeyE' && this.onInteract) this.onInteract();
       if (e.code === 'KeyF' && this.onAction) this.onAction();
+      if (e.code === 'KeyX' && this.onFire) this.onFire();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());

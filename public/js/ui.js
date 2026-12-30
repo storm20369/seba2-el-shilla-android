@@ -179,6 +179,9 @@ export class UI {
     document.querySelectorAll('[data-back]').forEach((btn) => {
       btn.addEventListener('click', () => this.show(`screen-${btn.getAttribute('data-back')}`));
     });
+    on('btnFire', () => {
+      if (this.hooks.onFire) this.hooks.onFire();
+    });
     on('btnAction', () => {
       if (this.hooks.onAction) this.hooks.onAction();
     });
@@ -302,6 +305,23 @@ export class UI {
     }
     const money = this.el('hudMoney');
     if (money) money.textContent = String(state.money ?? 0);
+    const wp = this.el('hudWeapon');
+    if (wp) {
+      const names = { knife: 'سكينة', pistol: 'مسدس', machine: 'رشاش' };
+      wp.textContent = state.weapon ? `${names[state.weapon] || state.weapon} · ${state.ammo === Infinity ? '∞' : state.ammo}` : '—';
+      wp.style.display = state.mode === 'foot' ? 'block' : 'none';
+    }
+    const fire = this.el('btnFire');
+    if (fire) fire.style.display = state.mode === 'foot' && state.weapon ? 'flex' : 'none';
+    const jail = this.el('hudJail');
+    if (jail) {
+      if (state.jailed > 0) {
+        jail.style.display = 'block';
+        jail.textContent = `محبوس ${state.jailed} ثانية`;
+      } else {
+        jail.style.display = 'none';
+      }
+    }
     const exitBtn = this.el('btnExitCar');
     if (exitBtn) exitBtn.textContent = state.mode === 'foot' ? '🚗' : '🚪';
     const cd = this.el('countdown');

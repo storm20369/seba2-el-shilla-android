@@ -14,7 +14,14 @@ import { EngineAudio } from './audio.js';
 import { Minimap } from './minimap.js';
 import { Character } from './character.js';
 import { NpcSystem } from './npc.js';
+import { buildLandmarks } from './landmarks.js';
 import { QUALITY_PRESETS } from './quality.js';
+
+const WEAPONS = {
+  knife: { range: 2.8, damage: 55, name: 'سكينة' },
+  pistol: { range: 45, damage: 45, name: 'مسدس' },
+  machine: { range: 55, damage: 24, name: 'رشاش' }
+};
 
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -51,6 +58,13 @@ export class Game {
     this.character = null;
     this.dead = false;
     this.respawnAt = 0;
+    this.npcs = null;
+    this.landmarks = null;
+    this.weapon = null;
+    this.ammo = { knife: Infinity, pistol: 24, machine: 90 };
+    this.cuffs = false;
+    this.jailedUntil = 0;
+    this.parkedCars = [];
     this.npcs = null;
   }
 
@@ -168,6 +182,11 @@ export class Game {
       this.npcs.dispose();
       this.npcs = null;
     }
+    if (this.landmarks) {
+      this.landmarks.dispose();
+      this.landmarks = null;
+    }
+    if (mapId === 'city') this.landmarks = buildLandmarks(this.world);
     if (mapId === 'city' || mapId === 'circuit') {
       const roads = [];
       for (let k = -3; k <= 3; k++) {
@@ -359,6 +378,16 @@ export class Game {
       return;
     }
     const pos = this.character.position();
+    const jailed = this.jailNearbyPlayer();
+    if (jailed) {
+      if (this.hooks.onMessage) this.hooks.onMessage('CUFFED');
+      return;
+    }
+    const counter = this.robCounter(pos);
+    if (counter) {
+      if (this.hooks.onMessage) this.hooks.onMessage('COUNTER_ROBBED');
+      return;
+    }
     const robbed = this.npcs.rob(pos);
     if (robbed) {
       this.money += robbed.money;
@@ -409,6 +438,147 @@ export class Game {
     return this.playerVehicle;
   }
 
+  checkPickups() {
+    if (!this.landmarks) return;
+    const pos = this.character.position();
+    for (const p of this.landmarks.points) {
+      if (p.taken || (p.kind !== 'weapon' && p.kind !== 'cuffs')) continue;
+      if (Math.hypot(p.x - pos.x, p.z - pos.z) > p.r) continue;
+      p.taken = true;
+      if (p.mesh) {
+        p.mesh.visible = false;
+      }
+      if (p.kind === 'cuffs') {
+        this.cuffs = true;
+        if (this.hooks.onMessage) this.hooks.onMessage('GOT_CUFFS');
+      } else {
+        if (this.weapons.indexOf(p.weapon) < 0) this.weapons.push(p.weapon);
+        this.weapon = p.weapon;
+        if (this.hooks.onMessage) this.hooks.onMessage('GOT_' + p.weapon.toUpperCase());
+      }
+    }
+  }
+
+  fire() {
+    if (this.dead) return;
+    if (this.jailedUntil > performance.now()) return;
+    if (this.controlMode !== 'foot' || !this.character) {
+      if (this.hooks.onMessage) this.hooks.onMessage('NEED_FOOT');
+      return;
+    }
+    const w = this.weapon;
+    if (!w) {
+      if (this.hooks.onMessage) this.hooks.onMessage('NO_WEAPON');
+      return;
+    }
+    const spec = WEAPONS[w];
+    const left = this.ammo[w];
+    if (left !== undefined && left <= 0) {
+      if (this.hooks.onMessage) this.hooks.onMessage('NO_AMMO');
+      return;
+    }
+    if (left !== undefined && left !== Infinity) this.ammo[w] = left - 1;
+
+    const origin = this.character.position();
+    const heading = this.character.heading;
+    const dir = { x: Math.sin(heading), z: Math.cos(heading) };
+    let best = null;
+    let bestD = spec.range;
+    const peds = this.npcs ? this.npcs.peds : [];
+    for (const ped of peds) {
+      if (ped.dead) continue;
+      const p = ped.body.translation();
+      const dx = p.x - origin.x;
+      const dz = p.z - origin.z;
+      const d = Math.hypot(dx, dz);
+      if (d > spec.range || d < 0.25) continue;
+      const dot = (dx * dir.x + dz * dir.z) / d;
+      if (dot < 0.55) continue;
+      if (d < bestD) {
+        bestD = d;
+        best = ped;
+      }
+    }
+
+    const end = best
+      ? { x: best.body.translation().x, y: best.body.translation().y + 0.6, z: best.body.translation().z }
+      : { x: origin.x + dir.x * spec.range * 0.6, y: origin.y + 0.9, z: origin.z + dir.z * spec.range * 0.6 };
+    this.showTracer(origin, end);
+
+    if (best) {
+      const killed = best.hurt(spec.damage);
+      if (killed) {
+        this.money += best.money;
+        if (this.hooks.onMessage) this.hooks.onMessage('TARGET_DOWN');
+      } else if (this.hooks.onMessage) {
+        this.hooks.onMessage('TARGET_HIT');
+      }
+    } else if (this.hooks.onMessage) {
+      this.hooks.onMessage('MISSED');
+    }
+  }
+
+  showTracer(from, to) {
+    const geo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(from.x, from.y + 1.2, from.z),
+      new THREE.Vector3(to.x, to.y, to.z)
+    ]);
+    const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.9 }));
+    this.scene.add(line);
+    setTimeout(() => {
+      this.scene.remove(line);
+      geo.dispose();
+      line.material.dispose();
+    }, 110);
+  }
+
+  robCounter(pos) {
+    if (!this.landmarks) return null;
+    for (const p of this.landmarks.points) {
+      if (p.kind !== 'rob' || p.taken) continue;
+      if (Math.hypot(p.x - pos.x, p.z - pos.z) > p.r) continue;
+      p.taken = true;
+      const amount = p.min + Math.floor(Math.random() * (p.max - p.min));
+      this.money += amount;
+      return { label: p.label, amount };
+    }
+    return null;
+  }
+
+  nearestRemotePlayer(pos, maxDist = 2.6) {
+    let best = null;
+    let bestD = maxDist;
+    for (const [id, entry] of this.remotePlayers) {
+      const p = entry.mesh.position;
+      const d = Math.hypot(p.x - pos.x, p.z - pos.z);
+      if (d < bestD) {
+        bestD = d;
+        best = { id, name: entry.name || id, entry };
+      }
+    }
+    return best;
+  }
+
+  jailNearbyPlayer() {
+    if (!this.cuffs) return null;
+    const pos = this.controlMode === 'foot' && this.character ? this.character.position() : this.playerVehicle.position();
+    const target = this.nearestRemotePlayer(pos, 2.6);
+    if (!target) return null;
+    if (this.hooks.onJailOther) this.hooks.onJailOther(target.id);
+    return target;
+  }
+
+  jailSelf(seconds = 30) {
+    const spot = this.landmarks ? this.landmarks.jailSpot : { x: 93, y: 1.2, z: 40 };
+    this.jailedUntil = performance.now() + seconds * 1000;
+    if (this.controlMode === 'foot' && this.character) {
+      this.character.body.setTranslation({ x: spot.x, y: spot.y + 1.2, z: spot.z }, true);
+    } else if (this.playerVehicle) {
+      this.playerVehicle.reset({ x: spot.x, y: spot.y + 0.8, z: spot.z }, 0);
+    }
+    if (this.hooks.onJailed) this.hooks.onJailed(seconds);
+  }
+
   damage(amount, source) {
     if (this.dead || this.health <= 0) return;
     this.health = Math.max(0, this.health - amount);
@@ -421,6 +591,8 @@ export class Game {
     this.dead = true;
     this.money = 0;
     this.weapons = [];
+    this.weapon = null;
+    this.cuffs = false;
     if (this.character) {
       this.character.dispose();
       this.character = null;
@@ -435,6 +607,8 @@ export class Game {
     this.health = this.maxHealth;
     this.money = 0;
     this.weapons = [];
+    this.weapon = null;
+    this.cuffs = false;
     this.resetCar();
     this.controlMode = 'car';
     if (this.hooks.onRespawn) this.hooks.onRespawn();
@@ -497,7 +671,8 @@ export class Game {
     }
     const rawDt = Math.min(this.clock.getDelta(), 0.05);
     if (this.dead && this.respawnAt && performance.now() > this.respawnAt) this.respawn();
-    const controlsLocked = this.countdown > 0 || this.dead;
+    const jailed = this.jailedUntil > performance.now();
+    const controlsLocked = this.countdown > 0 || this.dead || jailed;
     const input = controlsLocked ? { throttle: 0, brake: 0.6, steer: 0, handbrake: false } : this.input.read();
     const onFoot = this.controlMode === 'foot' && this.character;
 
@@ -535,6 +710,10 @@ export class Game {
     if (this.world && this.world.rain) this.world.updateRain(rawDt, pos);
     if (this.npcs) {
       this.npcs.update(rawDt, pos, (dmg) => this.damage(dmg, 'npc'));
+    }
+    if (this.landmarks) {
+      this.landmarks.update(rawDt);
+      if (this.controlMode === 'foot' && this.character) this.checkPickups();
     }
     const mmNow = performance.now();
     if (this.minimap && mmNow - this.lastMinimap > 100) {
@@ -578,6 +757,10 @@ export class Game {
           health: Math.round(this.health),
           maxHealth: this.maxHealth,
           money: this.money,
+          weapon: this.weapon,
+          ammo: this.weapon ? this.ammo[this.weapon] : 0,
+          cuffs: this.cuffs,
+          jailed: jailed ? Math.ceil((this.jailedUntil - performance.now()) / 1000) : 0,
           mode: onFoot ? 'foot' : 'car'
         });
       }

@@ -135,6 +135,10 @@ export class Network {
         this.states.set(id, emptyState());
         conn.send({ t: 'welcome', playerId: id, room: this.room });
         this.broadcastLobby();
+      } else if (msg.t === 'event') {
+        const payload = { from: id, kind: msg.kind, data: msg.data };
+        this.broadcast({ t: 'event', from: id, kind: msg.kind, data: msg.data }, id);
+        this.emitLocal('event', payload);
       } else if (msg.t === 'state') {
         const id = conn.metadata && conn.metadata.playerId;
         if (id && msg.s) this.states.set(id, { ...this.states.get(id), ...msg.s });
@@ -239,6 +243,8 @@ export class Network {
         } else if (msg.t === 'start') {
           this.room.status = 'racing';
           this.emitLocal('start', msg.payload);
+        } else if (msg.t === 'event') {
+          this.emitLocal('event', { from: msg.from, kind: msg.kind, data: msg.data });
         } else if (msg.t === 'snap') {
           this.emitLocal('snapshot', { players: msg.players, status: msg.status });
         } else if (msg.t === 'order') {
@@ -290,6 +296,15 @@ export class Network {
     this.broadcast({ t: 'start', payload });
     this.emitLocal('start', payload);
     if (cb) cb({ ok: true });
+  }
+
+  sendEvent(kind, data) {
+    if (this.isHost) {
+      this.broadcast({ t: 'event', from: 'host', kind, data });
+      this.emitLocal('event', { from: 'host', kind, data });
+    } else if (this.hostConn && this.hostConn.open) {
+      this.hostConn.send({ t: 'event', kind, data });
+    }
   }
 
   sendState(state) {

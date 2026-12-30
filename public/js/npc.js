@@ -39,6 +39,9 @@ class Pedestrian {
     this.scene = scene;
     this.type = type; // 'normal' | 'runner' | 'fighter' | 'thug'
     this.money = 60 + Math.floor(Math.random() * 340);
+    this.maxHealth = type === 'thug' ? 130 : type === 'fighter' ? 95 : 60;
+    this.health = this.maxHealth;
+    this.dead = false;
     this.state = 'walk';
     this.speed = 1.6 + Math.random() * 0.8;
     this.followTimer = 0;
@@ -96,6 +99,19 @@ class Pedestrian {
     this.scene.add(this.bubble);
     this.bubbleText = text;
     this.bubbleTimer = seconds;
+  }
+
+  hurt(amount) {
+    if (this.dead) return false;
+    this.health -= amount;
+    if (this.health <= 0) {
+      this.dead = true;
+      this.dispose();
+      return true;
+    }
+    this.state = 'flee';
+    this.say(LINES.leave[Math.floor(Math.random() * LINES.leave.length)], 2);
+    return false;
   }
 
   flee(fromX, fromZ) {

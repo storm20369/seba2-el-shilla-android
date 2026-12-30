@@ -138,6 +138,8 @@
     <div class="hud-vitals">
       <div class="health-bar"><div id="hudHealth"></div></div>
       <div class="money-pill">💰 <span id="hudMoney">0</span></div>
+      <div class="weapon-pill" id="hudWeapon">—</div>
+      <div class="jail-pill" id="hudJail" style="display:none"></div>
     </div>
     <div class="hud-bottom">
       <div class="speedo">
@@ -147,6 +149,7 @@
         <div class="gear" id="hudGear">1</div>
       </div>
       <div class="hud-buttons">
+        <button id="btnFire" class="icon-btn fire-btn" style="display:none">🔫</button>
         <button id="btnAction" class="icon-btn action-btn">✊</button>
         <button id="btnExitCar" class="icon-btn exit-btn">🚪</button>
         <button id="btnCam" class="icon-btn cam-btn">🎥</button>

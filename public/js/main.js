@@ -31,6 +31,13 @@ const ui = new UI({
     onQuit: () => leaveRace(),
     onInteract: () => game.toggleVehicle(),
     onAction: () => game.doAction(),
+    onFire: () => game.fire(),
+    onJailOther: (targetId) => {
+      if (net) net.sendEvent('jail', { target: targetId });
+    },
+    onJailed: (seconds) => {
+      if (ui.currentScreen === 'race') ui.toast(`اتكلبت! ${seconds} ثانية في القسم`);
+    },
     onLeaveRoom: () => {
       if (net) net.leave();
       ui.show('screen-menu');
@@ -81,6 +88,17 @@ const game = new Game({
       else if (code === 'ROBBED_FIGHT') ui.toast('خدت الفلوس… وهو هيرد عليك');
       else if (code === 'STOLEN') ui.toast('سقت العربية… والسواق جري');
       else if (code === 'NOTHING_NEAR') ui.toast('مفيش حد قريب');
+      else if (code === 'GOT_KNIFE') ui.toast('خدت السكينة');
+      else if (code === 'GOT_PISTOL') ui.toast('خدت المسدس');
+      else if (code === 'GOT_MACHINE') ui.toast('خدت الرشاش');
+      else if (code === 'GOT_CUFFS') ui.toast('خدت الكلابشات');
+      else if (code === 'NO_WEAPON') ui.toast('مش معاك سلاح، خد واحد من الوكر أو القسم');
+      else if (code === 'NO_AMMO') ui.toast('مفيش رصاص');
+      else if (code === 'TARGET_HIT') ui.toast('جبت فيه');
+      else if (code === 'TARGET_DOWN') ui.toast('وقع… وخدت فلوسه');
+      else if (code === 'MISSED') ui.toast('مالكش حد');
+      else if (code === 'COUNTER_ROBBED') ui.toast('سطوت على الخزنة');
+      else if (code === 'CUFFED') ui.toast('كلبشت اللاعب');
     },
     onQuality: (quality) => {
       settings.quality = quality;
@@ -161,6 +179,12 @@ function ensureNet() {
   });
   net.on('start', (payload) => startOnlineRace(payload));
   net.on('snapshot', (snap) => game.applySnapshot(snap));
+  net.on('event', (msg) => {
+    if (!msg) return;
+    if (msg.kind === 'jail' && msg.data && msg.data.target && net && msg.data.target === net.playerId) {
+      game.jailSelf(30);
+    }
+  });
   net.on('finished', (payload) => {
     lastOrder = payload.order || lastOrder;
     if (ui.currentScreen === 'results') ui.showResults(lastOrder, net.playerId, game.finishTime);

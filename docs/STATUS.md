@@ -87,3 +87,11 @@ results card in Arabic RTL, audio hook error-free. Horizon band still pale; Fire
 - Traffic lane jitter reduced to +/-8 m so taxis stay on the roads.
 - Verified deterministically (manual physics steps): sedan 17.7 m/59 km/h, taxi 13.1 m/42, tuktuk 13.9 m/43 in 2.5 s; steal path -> controlMode car, def taxi, 25.6 m/69 km/h; tuktuk 15.4 m/52 km/h.
 - Still missing: weapons, police, den/jewellery/bank, handcuffs, jail (stage 4).
+
+## v0.10 — stage 4 (weapons, police, den, shop, bank, handcuffs, jail)
+- `public/js/landmarks.js`: police station (93,31), thieves' den (-93,31), jewellery shop (93,-31), bank (-93,-31). Each is a real building: floor, four walls with a 7 m doorway, roof, Arabic sign, colliders. 9 interaction points.
+- Weapons: knife (2.8 m, 55 dmg), pistol (45 m, 45 dmg, 24 rounds), machine gun (55 m, 24 dmg, 90 rounds). Pickups in the den and the police station; walk over one to take it. Fire with the 🔫 button or key X; hitscan must be roughly in front; tracer line; NPC `hurt()`/death, killed NPC drops his money to the player.
+- Counters: jewellery shop (900-2400) and bank (1500-4000), robbed once each with the ✊ action button.
+- Handcuffs pickup at the police station. With cuffs, ✊ jails another player within 2.6 m for 30 s: host-relayed `jail` network event (`Network.sendEvent`), target teleports to the police cell and loses control for 30 s with a countdown pill.
+- Verified in the live preview: 9 points, pistol pickup, ammo 24->23, fighter 95->50 hp, shop +1779 money and no second robbery, cuffs picked up, jail target found and self-jail locks controls.
+- Still missing: police NPCs that chase wanted players, wanted/heat level, shop alarms, player-vs-player damage from bullets (bullets hit NPCs only).
