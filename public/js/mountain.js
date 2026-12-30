@@ -210,6 +210,8 @@ export function buildMountain(world) {
   leaves.castShadow = !!quality.shadows;
   world.group.add(trunks, leaves);
 
+  world.buildBoundary(330, 4.2);
+
   world.checkpoints = [];
   for (let i = 0; i < 8; i++) {
     const p = curve.getPointAt(i / 8);

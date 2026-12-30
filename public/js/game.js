@@ -11,6 +11,7 @@ import { buildCarMesh, carById } from './cars.js';
 import { CameraRig } from './cameras.js';
 import { InputManager } from './input.js';
 import { EngineAudio } from './audio.js';
+import { Minimap } from './minimap.js';
 import { QUALITY_PRESETS } from './quality.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -72,6 +73,10 @@ export class Game {
 
     this.audio = new EngineAudio();
     this.audio.setEnabled(!!this.settings.sound);
+
+    const mmCanvas = document.getElementById('minimap');
+    this.minimap = mmCanvas ? new Minimap(mmCanvas, this.settings.mapId || 'city') : null;
+    this.lastMinimap = 0;
 
     this.setupComposer();
     window.addEventListener('resize', () => this.resize());
@@ -140,6 +145,7 @@ export class Game {
     if (opts.night) this.world.setNight(true);
     if (opts.rain && this.quality.rain) this.world.addRain();
     this.world.updateCheckpointVisual(0);
+    if (this.minimap) this.minimap.setMap(mapId);
     return built;
   }
 
@@ -352,6 +358,19 @@ export class Game {
       this.afterimagePass.uniforms.damp.value = Math.min(0.82, 0.55 + speedKmh / 900);
     }
     if (this.world && this.world.rain) this.world.updateRain(rawDt, pos);
+    const mmNow = performance.now();
+    if (this.minimap && mmNow - this.lastMinimap > 100) {
+      this.lastMinimap = mmNow;
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.playerVehicle.quaternion());
+      const others = [];
+      if (this.lastSnapshot && this.lastSnapshot.players) {
+        for (const pl of this.lastSnapshot.players) {
+          if (pl.id === this.playerId) continue;
+          others.push({ x: pl.x, z: pl.z });
+        }
+      }
+      this.minimap.update(pos, Math.atan2(fwd.x, -fwd.z), others, this.checkpoints, this.cpIndex);
+    }
 
     const rpm = this.playerVehicle.rpm();
     const drift = input.handbrake ? 1 : 0;

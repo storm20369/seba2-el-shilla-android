@@ -144,6 +144,29 @@ export class GameWorld {
     }
   }
 
+  buildBoundary(halfSize, height = 3.4) {
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3138, roughness: 0.85, metalness: 0.15 });
+    const stripeMat = new THREE.MeshStandardMaterial({ color: 0xf0c419, roughness: 0.55, emissive: 0x3a2f00 });
+    const thickness = 2.2;
+    const sides = [
+      { x: 0, z: -halfSize, w: halfSize * 2, d: thickness },
+      { x: 0, z: halfSize, w: halfSize * 2, d: thickness },
+      { x: -halfSize, z: 0, w: thickness, d: halfSize * 2 },
+      { x: halfSize, z: 0, w: thickness, d: halfSize * 2 }
+    ];
+    for (const side of sides) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(side.w, height, side.d), wallMat);
+      wall.position.set(side.x, height / 2, side.z);
+      wall.castShadow = !!this.quality.shadows;
+      wall.receiveShadow = !!this.quality.shadows;
+      this.group.add(wall);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(side.w * 0.99, 0.5, side.d * 1.02), stripeMat);
+      stripe.position.set(side.x, height - 0.35, side.z);
+      this.group.add(stripe);
+      this.addStaticBox(side.w, height, side.d, side.x, height / 2, side.z, { friction: 0.6 });
+    }
+  }
+
   buildInstancedTrees(count, area, seed = 7) {
     const rand = rnd(seed);
     const trunkGeo = new THREE.CylinderGeometry(0.18, 0.24, 2.2, 6);
@@ -365,6 +388,7 @@ export class GameWorld {
     ];
     this.startPosition = { x: -R, y: 1.1, z: -R + 26 };
     this.startHeading = 0;
+    this.buildBoundary(300);
     this.buildCheckpointRings();
     return { checkpoints: this.checkpoints, startPosition: this.startPosition, startHeading: this.startHeading };
   }
@@ -465,6 +489,7 @@ export class GameWorld {
     }
     this.startPosition = { x: 0, y: 1.1, z: -((outer.rz + inner.rz) / 2) };
     this.startHeading = Math.PI / 2;
+    this.buildBoundary(300);
     this.buildCheckpointRings();
     return { checkpoints: this.checkpoints, startPosition: this.startPosition, startHeading: this.startHeading };
   }
