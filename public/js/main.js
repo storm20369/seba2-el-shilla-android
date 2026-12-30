@@ -29,6 +29,7 @@ const ui = new UI({
     },
     onPause: (on) => game.pause(on),
     onQuit: () => leaveRace(),
+    onInteract: () => game.toggleVehicle(),
     onLeaveRoom: () => {
       if (net) net.leave();
       ui.show('screen-menu');
@@ -64,6 +65,17 @@ const game = new Game({
       }
     },
     onCamera: () => {},
+    onHealth: () => {},
+    onDeath: () => {
+      if (ui.currentScreen === 'race') ui.toast('مات! خسرت كل حاجة معاك ما عدا العربية');
+    },
+    onRespawn: () => {
+      if (ui.currentScreen === 'race') ui.toast('رجعت للعربية');
+    },
+    onMode: () => {},
+    onMessage: (code) => {
+      if (code === 'TOO_FAR') ui.toast('قرّب من العربية الأول');
+    },
     onQuality: (quality) => {
       settings.quality = quality;
       persist();

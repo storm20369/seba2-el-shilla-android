@@ -19,6 +19,7 @@ export class InputManager {
       if (e.code === 'KeyC' && this.onCamera) this.onCamera();
       if (e.code === 'KeyR' && this.onReset) this.onReset();
       if (e.code === 'Escape' && this.onPause) this.onPause();
+      if (e.code === 'KeyE' && this.onInteract) this.onInteract();
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.code));
     window.addEventListener('blur', () => this.keys.clear());
@@ -98,6 +99,7 @@ export class InputManager {
     if (Math.abs(this.wheelValue) > 0.02) steer = -this.wheelValue;
     if (this.tiltEnabled && Math.abs(this.tiltSteer) > 0.06) steer = -this.tiltSteer;
     const handbrake = k.has('Space') || this.touch.handbrake;
-    return { throttle, brake, steer: Math.max(-1, Math.min(1, steer)), handbrake };
+    const run = k.has('ShiftLeft') || k.has('ShiftRight');
+    return { throttle, brake, steer: Math.max(-1, Math.min(1, steer)), handbrake, run };
   }
 }

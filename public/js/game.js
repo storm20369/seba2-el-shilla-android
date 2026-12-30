@@ -12,6 +12,7 @@ import { CameraRig } from './cameras.js';
 import { InputManager } from './input.js';
 import { EngineAudio } from './audio.js';
 import { Minimap } from './minimap.js';
+import { Character } from './character.js';
 import { QUALITY_PRESETS } from './quality.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -41,6 +42,14 @@ export class Game {
     this.lastGear = 0;
     this.lastSpeed = 0;
     this.perf = { acc: 0, frames: 0, lastCheck: 0, upBlockedUntil: 0, auto: settings.autoQuality !== false };
+    this.controlMode = 'car';
+    this.health = 100;
+    this.maxHealth = 100;
+    this.money = 0;
+    this.weapons = [];
+    this.character = null;
+    this.dead = false;
+    this.respawnAt = 0;
   }
 
   async init() {
@@ -70,6 +79,7 @@ export class Game {
       if (this.hooks.onCamera) this.hooks.onCamera(mode);
     };
     this.input.onReset = () => this.resetCar();
+    this.input.onInteract = () => this.toggleVehicle();
 
     this.audio = new EngineAudio();
     this.audio.setEnabled(!!this.settings.sound);
@@ -279,6 +289,74 @@ export class Game {
     if (!this.rafId) this.loop();
   }
 
+  toggleVehicle() {
+    if (this.dead) return;
+    if (this.controlMode === 'car') this.exitCar();
+    else this.enterCar();
+  }
+
+  exitCar() {
+    if (!this.playerVehicle || this.character) return;
+    const p = this.playerVehicle.position().clone();
+    const q = this.playerVehicle.quaternion();
+    const side = new THREE.Vector3(1, 0, 0).applyQuaternion(q).multiplyScalar(2.4);
+    this.character = new Character({
+      RAPIER: this.RAPIER,
+      world: this.physics,
+      scene: this.scene,
+      spawn: { x: p.x + side.x, y: p.y + 0.4, z: p.z + side.z },
+      shirt: this.settings.color || 0x2f6db5
+    });
+    this.controlMode = 'foot';
+    this.playerVehicle.setInput({ throttle: 0, brake: 1, steer: 0, handbrake: true });
+    if (this.hooks.onMode) this.hooks.onMode('foot');
+  }
+
+  enterCar() {
+    if (!this.character || !this.playerVehicle) return;
+    const dist = this.character.position().distanceTo(this.playerVehicle.position());
+    if (dist > 5.5) {
+      if (this.hooks.onMessage) this.hooks.onMessage('TOO_FAR');
+      return;
+    }
+    this.character.dispose();
+    this.character = null;
+    this.controlMode = 'car';
+    if (this.hooks.onMode) this.hooks.onMode('car');
+  }
+
+  damage(amount, source) {
+    if (this.dead || this.health <= 0) return;
+    this.health = Math.max(0, this.health - amount);
+    if (this.hooks.onHealth) this.hooks.onHealth(this.health, this.maxHealth);
+    if (this.health <= 0) this.die(source);
+  }
+
+  die() {
+    if (this.dead) return;
+    this.dead = true;
+    this.money = 0;
+    this.weapons = [];
+    if (this.character) {
+      this.character.dispose();
+      this.character = null;
+    }
+    this.controlMode = 'car';
+    this.respawnAt = performance.now() + 2600;
+    if (this.hooks.onDeath) this.hooks.onDeath();
+  }
+
+  respawn() {
+    this.dead = false;
+    this.health = this.maxHealth;
+    this.money = 0;
+    this.weapons = [];
+    this.resetCar();
+    this.controlMode = 'car';
+    if (this.hooks.onRespawn) this.hooks.onRespawn();
+    if (this.hooks.onHealth) this.hooks.onHealth(this.health, this.maxHealth);
+  }
+
   resetCar() {
     if (!this.playerVehicle) return;
     const base = this.startPosition;
@@ -334,25 +412,38 @@ export class Game {
       return;
     }
     const rawDt = Math.min(this.clock.getDelta(), 0.05);
-    const controlsLocked = this.countdown > 0;
+    if (this.dead && this.respawnAt && performance.now() > this.respawnAt) this.respawn();
+    const controlsLocked = this.countdown > 0 || this.dead;
     const input = controlsLocked ? { throttle: 0, brake: 0.6, steer: 0, handbrake: false } : this.input.read();
-    this.playerVehicle.setInput(input);
+    const onFoot = this.controlMode === 'foot' && this.character;
+
+    if (onFoot) {
+      this.playerVehicle.setInput({ throttle: 0, brake: 1, steer: 0, handbrake: true });
+      this.character.setMove(input.steer * -1, input.throttle - input.brake, !!input.run);
+    } else {
+      this.playerVehicle.setInput(input);
+    }
 
     const steps = Math.max(1, Math.min(3, Math.round(rawDt / (1 / 60))));
     const dt = rawDt / steps;
     for (let i = 0; i < steps; i++) {
       this.playerVehicle.step(dt);
+      if (this.character) this.character.step(dt);
       for (const entry of this.remotePlayers.values()) entry.remote.step();
     }
 
     this.trackPerformance(rawDt);
     this.syncPlayerMesh();
+    if (this.character) this.character.syncMesh();
     this.updateRaceLogic(rawDt);
     this.syncRemoteMeshes(rawDt);
 
-    const speedKmh = this.playerVehicle.speedKmh();
-    const pos = this.playerVehicle.position();
-    this.cameraRig.update(rawDt, pos, this.playerVehicle.quaternion(), speedKmh);
+    const speedKmh = onFoot
+      ? Math.hypot(this.character.body.linvel().x, this.character.body.linvel().z) * 3.6
+      : this.playerVehicle.speedKmh();
+    const pos = onFoot ? this.character.position() : this.playerVehicle.position();
+    const activeQuat = onFoot ? this.character.quaternion() : this.playerVehicle.quaternion();
+    this.cameraRig.update(rawDt, pos, activeQuat, speedKmh);
     if (this.afterimagePass) {
       this.afterimagePass.enabled = speedKmh > 110;
       this.afterimagePass.uniforms.damp.value = Math.min(0.82, 0.55 + speedKmh / 900);
@@ -396,7 +487,11 @@ export class Game {
           time: this.raceStart ? (now - this.raceStart) / 1000 : 0,
           position: this.computePosition(),
           countdown: this.countdown > 0 ? Math.ceil(this.countdown) : 0,
-          camera: this.cameraRig.mode
+          camera: this.cameraRig.mode,
+          health: Math.round(this.health),
+          maxHealth: this.maxHealth,
+          money: this.money,
+          mode: onFoot ? 'foot' : 'car'
         });
       }
     }

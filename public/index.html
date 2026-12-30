@@ -135,6 +135,10 @@
     </div>
     <canvas id="minimap" width="256" height="256"></canvas>
     <div class="countdown" id="countdown"></div>
+    <div class="hud-vitals">
+      <div class="health-bar"><div id="hudHealth"></div></div>
+      <div class="money-pill">💰 <span id="hudMoney">0</span></div>
+    </div>
     <div class="hud-bottom">
       <div class="speedo">
         <div class="speed-val" id="hudSpeed">0</div>
@@ -142,7 +146,10 @@
         <div class="rpm-bar"><div id="hudRpm"></div></div>
         <div class="gear" id="hudGear">1</div>
       </div>
-      <button id="btnCam" class="icon-btn cam-btn">🎥</button>
+      <div class="hud-buttons">
+        <button id="btnExitCar" class="icon-btn exit-btn">🚪</button>
+        <button id="btnCam" class="icon-btn cam-btn">🎥</button>
+      </div>
     </div>
     <div class="touch-controls">
       <div id="steerWheel" class="steer-wheel"><div class="wheel-knob"></div></div>

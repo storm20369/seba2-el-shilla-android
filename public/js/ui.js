@@ -177,6 +177,9 @@ export class UI {
     document.querySelectorAll('[data-back]').forEach((btn) => {
       btn.addEventListener('click', () => this.show(`screen-${btn.getAttribute('data-back')}`));
     });
+    on('btnExitCar', () => {
+      if (this.hooks.onInteract) this.hooks.onInteract();
+    });
     on('btnCam', () => {
       if (this.hooks.onCamera) this.hooks.onCamera();
     });
@@ -287,6 +290,15 @@ export class UI {
     const secs = Math.floor(state.time % 60).toString().padStart(2, '0');
     this.el('hudTime').textContent = `${mins}:${secs}`;
     this.el('hudRpm').style.width = `${Math.min(100, (state.rpm / 7600) * 100)}%`;
+    const hp = this.el('hudHealth');
+    if (hp) {
+      const pct = Math.max(0, Math.min(100, ((state.health ?? 100) / (state.maxHealth || 100)) * 100));
+      hp.style.width = `${pct}%`;
+    }
+    const money = this.el('hudMoney');
+    if (money) money.textContent = String(state.money ?? 0);
+    const exitBtn = this.el('btnExitCar');
+    if (exitBtn) exitBtn.textContent = state.mode === 'foot' ? '🚗' : '🚪';
     const cd = this.el('countdown');
     cd.textContent = state.countdown > 0 ? String(state.countdown) : '';
   }
@@ -330,6 +342,20 @@ export class UI {
       .join('');
     this.el('resultsList').innerHTML = rows;
     this.show('screen-results');
+  }
+
+  toast(text, ms = 2200) {
+    let el = this.el('toast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'toast';
+      el.className = 'toast';
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('show');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.remove('show'), ms);
   }
 
   setNetStatus(text, online) {
