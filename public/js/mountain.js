@@ -70,7 +70,7 @@ export function buildMountain(world) {
     const base = baseHeight(x, z);
     const road = nearestRoad(x, z);
     const blend = smoothstep(roadHalfWidth + 3, roadHalfWidth + 26, road.dist);
-    const y = road.y * (1 - blend) + base * blend;
+    const y = road.y * (1 - blend) + base * blend - 0.14 * (1 - blend);
     pos.setY(i, y);
     heights[i] = y;
     const slope = Math.abs(baseHeight(x + 6, z) - baseHeight(x - 6, z)) / 12;
@@ -113,12 +113,13 @@ export function buildMountain(world) {
     const next = roadSamples[(i + 1) % roadSamples.length];
     const tangent = new THREE.Vector3().subVectors(next, p).setY(0).normalize();
     const side = new THREE.Vector3().crossVectors(up, tangent).normalize();
-    const bump = 0.12 * Math.sin(i * 0.9) + 0.08 * Math.cos(i * 2.3);
+    const bump = 0.09 * (0.5 + 0.5 * Math.sin(i * 0.9)) + 0.05 * (0.5 + 0.5 * Math.cos(i * 2.3));
+    const halfWidth = roadHalfWidth + 1.5;
     for (const dir of [-1, 1]) {
-      const vx = p.x + side.x * roadHalfWidth * dir;
-      const vz = p.z + side.z * roadHalfWidth * dir;
+      const vx = p.x + side.x * halfWidth * dir;
+      const vz = p.z + side.z * halfWidth * dir;
       const road = nearestRoad(vx, vz);
-      roadPositions.push(vx, road.y + 0.08 + bump * (Math.abs(dir) ? 1 : 0), vz);
+      roadPositions.push(vx, road.y + 0.05 + bump, vz);
     }
   }
   for (let i = 0; i < roadSamples.length; i++) {

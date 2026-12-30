@@ -264,8 +264,9 @@ export class GameWorld {
       map: facade.map,
       emissiveMap: facade.emissive,
       emissive: 0xffd9a0,
-      emissiveIntensity: 0.55
+      emissiveIntensity: this.night ? 0.85 : 0.06
     });
+    this.buildingMat = buildingMat;
     const maxBuildings = this.quality.buildings;
     const buildings = new THREE.InstancedMesh(buildingGeo, buildingMat, maxBuildings);
     buildings.castShadow = !!this.quality.shadows;
@@ -463,9 +464,11 @@ export class GameWorld {
   setNight(night) {
     if (!this.sun) return;
     this.night = night;
-    this.sun.intensity = night ? 0.28 : 2.1;
-    this.scene.fog.color.set(night ? 0x0a1020 : 0xc8d6e5);
-    if (this.lampMat) this.lampMat.emissiveIntensity = night ? 3.4 : 0.6;
+    this.sun.intensity = night ? 0.3 : 2.2;
+    this.scene.fog.color.set(night ? 0x0a1020 : 0xa8c0d4);
+    this.scene.background = new THREE.Color(night ? 0x05080f : 0x7fb2e0);
+    if (this.lampMat) this.lampMat.emissiveIntensity = night ? 3.4 : 0.35;
+    if (this.buildingMat) this.buildingMat.emissiveIntensity = night ? 0.85 : 0.06;
   }
 
   updateCheckpointVisual(activeIndex) {

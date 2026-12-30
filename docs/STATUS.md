@@ -51,3 +51,10 @@ Built by .github/workflows/build-apk.yml on the first push; every push to main r
 and publishes v0.<run number>. Token for the account is at /workspace/.gh_token (do not
 commit it). APK verified: manifest, package com.storm.seba2elshilla, Arabic label in
 resources, 34 client assets bundled. Not yet launched on a real Android device.
+
+## Update 29 Dec 16:05 — v0.2
+Release: https://github.com/storm20369/seba2-el-shilla-android/releases/download/v0.2/seba2-el-shilla-v0.2.apk
+Added: mountain map (public/js/mountain.js), graphics pass (sky/fog/lighting/facades/paint/bloom),
+time-of-day setting (day/night/rain). Verified in browser: mountain drive, city facades.
+Known gaps: daylight windows stay lit, small seam at the mountain road edge, Firebase not started,
+no matchmaking (P2P rooms), two-phone test pending.
