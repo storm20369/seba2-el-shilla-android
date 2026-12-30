@@ -35,6 +35,7 @@ export function loadSettings() {
     sound: true,
     tilt: false,
     weather: 'day',
+    autoQuality: true,
     name: '',
     carId: 'supercar',
     color: '#c92a2a'

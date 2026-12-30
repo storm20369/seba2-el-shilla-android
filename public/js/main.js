@@ -50,14 +50,21 @@ const game = new Game({
     },
     onLap: () => {},
     onFinish: (result) => {
+      const extra = { bestLap: result.bestLap, lapTimes: result.lapTimes };
       if (game.mode === 'online' && net) {
         net.sendFinish(result.time);
-        ui.showResults(lastOrder || [{ id: net.playerId, name: settings.name || t('you'), time: result.time }], net.playerId, result.time);
+        ui.showResults(lastOrder || [{ id: net.playerId, name: settings.name || t('you'), time: result.time }], net.playerId, result.time, extra);
       } else {
-        ui.showResults([{ id: 'me', name: settings.name || t('you'), time: result.time }], 'me', result.time);
+        ui.showResults([{ id: 'me', name: settings.name || t('you'), time: result.time }], 'me', result.time, extra);
       }
     },
     onCamera: () => {},
+    onQuality: (quality) => {
+      settings.quality = quality;
+      persist();
+      const select = document.getElementById('setQuality');
+      if (select) select.value = quality;
+    },
     onState: (state) => {
       if (net) net.sendState(state);
     }
@@ -214,6 +221,8 @@ ui.bindSettings(settings, (key, value) => {
     game.audio.setEnabled(value);
   } else if (key === 'tilt') {
     game.input.tiltEnabled = value;
+  } else if (key === 'autoQuality') {
+    game.perf.auto = !!value;
   }
   settings[key] = value;
   persist();

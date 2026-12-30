@@ -167,6 +167,7 @@
     <div class="spacer"></div>
   </header>
   <div class="results-body">
+    <div id="resultsSummary" class="code-card"></div>
     <ol id="resultsList" class="results-list"></ol>
     <div class="lobby-actions">
       <button id="btnResultsLobby" class="btn primary" data-i18n="backToLobby">ارجع للغرفة</button>
@@ -214,6 +215,10 @@
         <option value="night" data-i18n="night">ليل</option>
         <option value="rain" data-i18n="rain">مطر</option>
       </select>
+    </label>
+    <label class="switch-row">
+      <span data-i18n="autoQuality">جودة تلقائية</span>
+      <input type="checkbox" id="setAutoQuality" checked />
     </label>
     <label class="switch-row">
       <span data-i18n="sound">الصوت</span>

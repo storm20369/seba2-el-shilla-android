@@ -75,6 +75,23 @@ export class EngineAudio {
     this.tireFilter.frequency.setTargetAtTime(1500 + speedKmh * 6, t, 0.1);
   }
 
+  shift() {
+    if (!this.started || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(this.baseFreq * 2.6, t);
+    osc.frequency.exponentialRampToValueAtTime(this.baseFreq * 1.15, t + 0.1);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.1, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.18);
+  }
+
   setEnabled(on) {
     this.enabled = on;
     if (this.master) this.master.gain.setTargetAtTime(on ? this.volume : 0, this.ctx.currentTime, 0.05);

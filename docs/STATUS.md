@@ -58,3 +58,11 @@ Added: mountain map (public/js/mountain.js), graphics pass (sky/fog/lighting/fac
 time-of-day setting (day/night/rain). Verified in browser: mountain drive, city facades.
 Known gaps: daylight windows stay lit, small seam at the mountain road edge, Firebase not started,
 no matchmaking (P2P rooms), two-phone test pending.
+
+## 30 Dec 16:11 — two fixes, held for v0.3
+1. Building windows: emissiveIntensity is 0.06 by day and 0.85 at night; setNight updates the
+   material so lit windows only show after dark (verified: daytime city shows dark windows).
+2. Mountain road: terrain now sits 0.14 m below the road inside the corridor, the ribbon is 1.5 m
+   wider and the bumps are non-negative, so the dark seam at the road edge is gone (verified).
+Both verified in the browser. NOT released: waiting for enough content for v0.3.
+The web preview space already carries them.

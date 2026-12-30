@@ -34,6 +34,12 @@ export class Game {
     this.countdown = 0;
     this.lastHudPush = 0;
     this.lastNetPush = 0;
+    this.lapTimes = [];
+    this.lapStart = 0;
+    this.bestLap = 0;
+    this.lastGear = 0;
+    this.lastSpeed = 0;
+    this.perf = { acc: 0, frames: 0, lastCheck: 0, upBlockedUntil: 0, auto: settings.autoQuality !== false };
   }
 
   async init() {
@@ -252,6 +258,10 @@ export class Game {
     this.cpIndex = 0;
     this.finished = false;
     this.finishTime = 0;
+    this.lapTimes = [];
+    this.bestLap = 0;
+    this.lapStart = 0;
+    this.lastGear = 0;
     this.raceStart = performance.now();
     this.countdown = mode === 'online' ? 3.2 : 2.4;
     this.raceState = 'racing';
@@ -276,7 +286,9 @@ export class Game {
   updateRaceLogic(dt) {
     if (!this.playerVehicle || this.finished) return;
     if (this.countdown > 0) {
+      const before = this.countdown;
       this.countdown -= dt;
+      if (before > 0 && this.countdown <= 0) this.lapStart = performance.now();
       return;
     }
     const pos = this.playerVehicle.position();
@@ -288,12 +300,21 @@ export class Game {
       if (this.cpIndex >= this.checkpoints.length) {
         this.cpIndex = 0;
         this.lap++;
+        const now = performance.now();
+        if (this.lapStart) {
+          const lapTime = (now - this.lapStart) / 1000;
+          this.lapTimes.push(lapTime);
+          if (!this.bestLap || lapTime < this.bestLap) this.bestLap = lapTime;
+        }
+        this.lapStart = now;
         if (this.hooks.onLap) this.hooks.onLap(this.lap, this.laps);
         if (this.lap >= this.laps) {
           this.finished = true;
           this.finishTime = (performance.now() - this.raceStart) / 1000;
           this.raceState = 'finished';
-          if (this.hooks.onFinish) this.hooks.onFinish({ time: this.finishTime, lap: this.lap });
+          if (this.hooks.onFinish) {
+            this.hooks.onFinish({ time: this.finishTime, lap: this.lap, bestLap: this.bestLap, lapTimes: this.lapTimes.slice() });
+          }
         }
       }
       this.world.updateCheckpointVisual(this.cpIndex);
@@ -318,6 +339,7 @@ export class Game {
       for (const entry of this.remotePlayers.values()) entry.remote.step();
     }
 
+    this.trackPerformance(rawDt);
     this.syncPlayerMesh();
     this.updateRaceLogic(rawDt);
     this.syncRemoteMeshes(rawDt);
@@ -333,6 +355,12 @@ export class Game {
 
     const rpm = this.playerVehicle.rpm();
     const drift = input.handbrake ? 1 : 0;
+    this.lastSpeed = speedKmh;
+    const currentGear = this.playerVehicle.gear().gear;
+    if (currentGear !== this.lastGear) {
+      if (this.lastGear !== 0 && this.countdown <= 0) this.audio.shift();
+      this.lastGear = currentGear;
+    }
     this.audio.update(rpm, Math.abs(input.throttle), drift, speedKmh);
 
     const now = performance.now();
@@ -433,11 +461,54 @@ export class Game {
     return idx >= 0 ? idx + 1 : scored.length;
   }
 
+  applyRuntimeQuality() {
+    const q = this.quality;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, q.pixelRatio));
+    const wantShadows = !!q.shadows;
+    if (this.renderer.shadowMap.enabled !== wantShadows) {
+      this.renderer.shadowMap.enabled = wantShadows;
+      this.scene.traverse((o) => {
+        if (!o.material) return;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        mats.forEach((m) => { m.needsUpdate = true; });
+      });
+    }
+    if (this.bloomPass) this.bloomPass.enabled = !!q.bloom;
+    if (this.afterimagePass) this.afterimagePass.enabled = !!q.motionBlur && this.lastSpeed > 110;
+    if (this.world && this.world.rain) this.world.rain.visible = !!q.rain;
+  }
+
+  trackPerformance(rawDt) {
+    const p = this.perf;
+    if (!p.auto) return;
+    p.acc += rawDt;
+    p.frames++;
+    const now = performance.now();
+    if (now - p.lastCheck < 2500 || p.frames < 3) return;
+    const fps = p.frames / p.acc;
+    p.acc = 0;
+    p.frames = 0;
+    p.lastCheck = now;
+    const order = ['low', 'medium', 'high', 'ultra'];
+    const idx = order.indexOf(this.settings.quality);
+    if (fps < 42 && idx > 0) {
+      this.settings.quality = order[idx - 1];
+      this.quality = QUALITY_PRESETS[this.settings.quality];
+      this.applyRuntimeQuality();
+      p.upBlockedUntil = now + 30000;
+      if (this.hooks.onQuality) this.hooks.onQuality(this.settings.quality);
+    } else if (fps > 57 && now > p.upBlockedUntil && idx < order.length - 1 && idx >= 0) {
+      this.settings.quality = order[idx + 1];
+      this.quality = QUALITY_PRESETS[this.settings.quality];
+      this.applyRuntimeQuality();
+      if (this.hooks.onQuality) this.hooks.onQuality(this.settings.quality);
+    }
+  }
+
   setQuality(qualityKey) {
     this.settings.quality = qualityKey;
     this.quality = QUALITY_PRESETS[qualityKey] || QUALITY_PRESETS.medium;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.quality.pixelRatio));
-    this.renderer.shadowMap.enabled = !!this.quality.shadows;
+    this.applyRuntimeQuality();
   }
 
   setNight(night) {

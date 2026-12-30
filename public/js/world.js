@@ -54,12 +54,12 @@ export class GameWorld {
     const sky = new Sky();
     sky.scale.setScalar(1700);
     const uniforms = sky.material.uniforms;
-    uniforms.turbidity.value = night ? 4 : 3.2;
-    uniforms.rayleigh.value = night ? 0.8 : 2.6;
-    uniforms.mieCoefficient.value = 0.003;
+    uniforms.turbidity.value = night ? 3.2 : 2.0;
+    uniforms.rayleigh.value = night ? 0.8 : 2.2;
+    uniforms.mieCoefficient.value = 0.0008;
     uniforms.mieDirectionalG.value = 0.82;
     const sun = new THREE.Vector3();
-    const elevation = night ? -4 : 34;
+    const elevation = night ? -4 : 44;
     const azimuth = 145;
     const phi = THREE.MathUtils.degToRad(90 - elevation);
     const theta = THREE.MathUtils.degToRad(azimuth);
@@ -99,11 +99,14 @@ export class GameWorld {
     this.sun = dir;
     this.lights.push(dir);
 
-    const fogColor = night ? 0x0a1020 : rain ? 0x93a5b4 : 0xa8c0d4;
-    const near = night ? 90 : 380;
-    this.scene.fog = new THREE.Fog(fogColor, near, this.quality.fogFar * 2.1);
+    const fogColor = night ? 0x0a1020 : rain ? 0x8d9fae : 0x9db6cf;
+    const near = night ? 90 : 420;
+    this.scene.fog = new THREE.Fog(fogColor, near, this.quality.fogFar * 2.6);
     this.scene.environmentIntensity = (this.quality.envIntensity ?? 1) * 0.5;
-    this.scene.background = new THREE.Color(night ? 0x05080f : rain ? 0x8d9dab : 0x7fb2e0);
+    this.scene.background = this.makeSkyGradient(
+      night ? '#04060c' : rain ? '#5d6b78' : '#2f6db5',
+      night ? '#131d2e' : rain ? '#9dabb8' : '#cfe4f5'
+    );
     return { sky, sun: dir };
   }
 
@@ -198,6 +201,24 @@ export class GameWorld {
     lamps.instanceMatrix.needsUpdate = true;
     this.group.add(poles, lamps);
     this.lampMat = lampMat;
+  }
+
+  makeSkyGradient(topColor, horizonColor) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 8;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, topColor);
+    grad.addColorStop(0.55, topColor);
+    grad.addColorStop(0.78, horizonColor);
+    grad.addColorStop(1, horizonColor);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 8, 256);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    return tex;
   }
 
   makeFacadeTexture() {

@@ -187,6 +187,11 @@ export class UI {
     camera.value = settings.camera || 'chase';
     sound.checked = !!settings.sound;
     tilt.checked = !!settings.tilt;
+    const autoQ = this.el('setAutoQuality');
+    if (autoQ) {
+      autoQ.checked = settings.autoQuality !== false;
+      autoQ.addEventListener('change', () => onChange('autoQuality', autoQ.checked));
+    }
     const weather = this.el('setWeather');
     if (weather) {
       weather.value = settings.weather || 'day';
@@ -284,7 +289,16 @@ export class UI {
     this.el('lobbyHint').textContent = isHost ? '' : t('waitingForHost');
   }
 
-  showResults(order, playerId, myTime) {
+  showResults(order, playerId, myTime, extra) {
+    const info = extra || {};
+    const summary = this.el('resultsSummary');
+    if (summary) {
+      const parts = [];
+      if (info.bestLap) parts.push(`<span>${t('bestLap')}: <strong>${Number(info.bestLap).toFixed(2)}s</strong></span>`);
+      if (myTime) parts.push(`<span>${t('totalTime')}: <strong>${Number(myTime).toFixed(2)}s</strong></span>`);
+      summary.innerHTML = parts.join('<br>');
+      summary.style.display = parts.length ? '' : 'none';
+    }
     const rows = (order && order.length ? order : [{ id: playerId, name: t('you'), time: myTime }])
       .map((entry, i) => {
         const name = entry.id === playerId ? `${entry.name || t('you')} (${t('you')})` : entry.name || '—';
