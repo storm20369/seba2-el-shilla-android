@@ -29,6 +29,11 @@ const ui = new UI({
     },
     onPause: (on) => game.pause(on),
     onQuit: () => leaveRace(),
+    onLeaveRoom: () => {
+      if (net) net.leave();
+      ui.show('screen-menu');
+      startDemo();
+    },
     onBackToLobby: () => {
       if (net && net.room) {
         ui.show('screen-lobby');
@@ -240,6 +245,7 @@ async function boot() {
   ui.show('screen-menu');
   ui.setLoadProgress(1);
   window.__seba2 = { game, ui, settings };
+  window.__seba2Back = () => ui.back();
 }
 
 boot().catch((err) => {

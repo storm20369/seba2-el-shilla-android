@@ -1,7 +1,7 @@
 const STRINGS = {
   en: {
-    appTitle: 'Seba2 El-Shilla',
-    appTagline: '3D street racing with friends',
+    appTitle: 'Shaware3 Masr',
+    appTagline: 'لعبة شوارع مصر — سواقة وحركة وشغل',
     playOnline: 'Play Online',
     garage: 'Garage',
     settings: 'Settings',
@@ -82,8 +82,8 @@ const STRINGS = {
     mapCircuitDesc: 'Closed circuit with wide corners and long straights.'
   },
   ar: {
-    appTitle: 'سباق الشلة',
-    appTagline: 'سباق عربيات 3D مع أصحابك',
+    appTitle: 'شوارع مصر',
+    appTagline: 'سواقة وحركة وشغل في شوارع مصر',
     playOnline: 'العب أونلاين',
     garage: 'الجراج',
     settings: 'الإعدادات',

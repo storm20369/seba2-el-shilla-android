@@ -66,3 +66,9 @@ no matchmaking (P2P rooms), two-phone test pending.
    wider and the bumps are non-negative, so the dark seam at the road edge is gone (verified).
 Both verified in the browser. NOT released: waiting for enough content for v0.3.
 The web preview space already carries them.
+
+## 30 Dec 16:27 — v0.3 shipped
+https://github.com/storm20369/seba2-el-shilla-android/releases/download/v0.3/seba2-el-shilla-v0.3.apk
+Added: adaptive quality (live preset stepping + Settings toggle), lap/best-lap timing and results
+summary, gear-shift sound, sky/fog retune + gradient sky. Verified adaptive stepping (medium->low),
+results card in Arabic RTL, audio hook error-free. Horizon band still pale; Firebase still pending.

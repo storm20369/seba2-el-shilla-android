@@ -104,6 +104,28 @@ export class UI {
     return document.getElementById(id);
   }
 
+  back() {
+    const screen = this.currentScreen;
+    if (screen === 'race') {
+      const pause = this.el('pauseOverlay');
+      if (pause && pause.classList.contains('hidden')) {
+        pause.classList.remove('hidden');
+        if (this.hooks.onPause) this.hooks.onPause(true);
+        return true;
+      }
+      if (this.hooks.onQuit) this.hooks.onQuit();
+      return true;
+    }
+    if (screen === 'lobby') {
+      if (this.hooks.onLeaveRoom) this.hooks.onLeaveRoom();
+      else this.show('screen-menu');
+      return true;
+    }
+    if (screen === 'loading' || screen === 'menu' || screen === 'results') return false;
+    this.show('screen-menu');
+    return true;
+  }
+
   show(id) {
     document.querySelectorAll('.screen').forEach((s) => s.classList.remove('active'));
     const target = this.el(id);

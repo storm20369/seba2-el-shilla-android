@@ -65,8 +65,17 @@ public class MainActivity extends Activity {
 
   @Override
   public void onBackPressed() {
-    if (webView != null && webView.canGoBack()) webView.goBack();
-    else super.onBackPressed();
+    if (webView == null) {
+      super.onBackPressed();
+      return;
+    }
+    // Let the game handle back first (leave a screen, open the pause menu).
+    // Only leave the app when the game says it has nothing left to close.
+    webView.evaluateJavascript("(window.__seba2Back ? window.__seba2Back() : false)", value -> {
+      if (!"true".equals(value)) {
+        finish();
+      }
+    });
   }
 
   @Override
