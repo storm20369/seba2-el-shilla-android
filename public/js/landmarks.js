@@ -146,17 +146,25 @@ export function buildLandmarks(world) {
   const shopCounter = new THREE.Mesh(new THREE.BoxGeometry(10, 1.1, 1.4), new THREE.MeshStandardMaterial({ color: 0x3a3324, roughness: 0.5, metalness: 0.4 }));
   shopCounter.position.set(shop.x, 0.55, shopZ);
   group.add(shopCounter);
-  points.push({ id: 'shop-counter', kind: 'rob', label: 'محل الدهب', x: shop.x, z: shopZ - 1.4, y: 1.2, r: 2.6, min: 900, max: 2400, taken: false });
+  points.push({ id: 'shop-counter', kind: 'rob', label: 'محل الدهب', x: shop.x, z: shopZ - 1.4, y: 1.2, r: 2.6, min: 900, max: 2400, taken: false, wanted: 2 });
 
   const bankZ = bank.z + 2;
   const bankCounter = new THREE.Mesh(new THREE.BoxGeometry(12, 1.1, 1.4), new THREE.MeshStandardMaterial({ color: 0x1f3a31, roughness: 0.5, metalness: 0.4 }));
   bankCounter.position.set(bank.x, 0.55, bankZ);
   group.add(bankCounter);
-  points.push({ id: 'bank-counter', kind: 'rob', label: 'البنك', x: bank.x, z: bankZ - 1.4, y: 1.2, r: 2.8, min: 1500, max: 4000, taken: false });
+  points.push({ id: 'bank-counter', kind: 'rob', label: 'البنك', x: bank.x, z: bankZ - 1.4, y: 1.2, r: 2.8, min: 1500, max: 4000, taken: false, wanted: 3 });
+
+  const guardPosts = [
+    { x: shop.x - 4, z: shop.z - 1.5, y: 1.2, place: 'jewellery' },
+    { x: shop.x + 4, z: shop.z - 1.5, y: 1.2, place: 'jewellery' },
+    { x: bank.x - 5, z: bank.z - 1.5, y: 1.2, place: 'bank' },
+    { x: bank.x + 5, z: bank.z - 1.5, y: 1.2, place: 'bank' }
+  ];
 
   return {
     group,
     points,
+    guardPosts,
     jailSpot: { x: police.x, z: police.z + police.d / 2 - 3, y: 1.2 },
     update(dt) {
       for (const p of points) {

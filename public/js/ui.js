@@ -313,6 +313,17 @@ export class UI {
     }
     const fire = this.el('btnFire');
     if (fire) fire.style.display = state.mode === 'foot' && state.weapon ? 'flex' : 'none';
+    const wanted = this.el('hudWanted');
+    if (wanted) {
+      if (state.wanted > 0) {
+        wanted.style.display = 'block';
+        wanted.textContent = '⭐'.repeat(Math.min(5, state.wanted));
+      } else {
+        wanted.style.display = 'none';
+      }
+    }
+    const alarm = this.el('hudAlarm');
+    if (alarm) alarm.style.display = state.alarm ? 'block' : 'none';
     const jail = this.el('hudJail');
     if (jail) {
       if (state.jailed > 0) {

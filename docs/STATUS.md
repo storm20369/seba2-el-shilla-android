@@ -95,3 +95,12 @@ results card in Arabic RTL, audio hook error-free. Horizon band still pale; Fire
 - Handcuffs pickup at the police station. With cuffs, ✊ jails another player within 2.6 m for 30 s: host-relayed `jail` network event (`Network.sendEvent`), target teleports to the police cell and loses control for 30 s with a countdown pill.
 - Verified in the live preview: 9 points, pistol pickup, ammo 24->23, fighter 95->50 hp, shop +1779 money and no second robbery, cuffs picked up, jail target found and self-jail locks controls.
 - Still missing: police NPCs that chase wanted players, wanted/heat level, shop alarms, player-vs-player damage from bullets (bullets hit NPCs only).
+
+## v0.11 — stage 5 (police, guards, alarm, loot, player bullets)
+- `public/js/police.js`: `PoliceSystem` with `Agent` (cop / guard). Cops spawn at the station, chase at 5.2 m/s and arrest on contact (<2.2 m). Guards stand inside the bank and the jewellery shop and shoot for 9-15 damage every 1.5 s while the alarm is on.
+- Wanted level 1-5 (`game.setWanted`), decays one star per 45 s without a new crime. NPC robbery = 1 star, jewellery = 2, bank = 3. Dispatch sends 2 cops, 3 at three stars, max 6.
+- Alarm: 20 s window with a blinking red HUD pill; arrest = 30 s jail, all money lost, wanted cleared, cops cleared.
+- Respawning loot: robbed counters refill after 120 s, weapon/cuff pickups after 90 s.
+- Player bullets: `fire()` also tests remote players; a hit sends a host-relayed `hit` event and the target loses health (death = lose money, respawn in car).
+- Verified in the live preview: 4 guards, bank robbery -> wanted 3 + alarm + 3 cops, contact -> arrest, guards did 24 damage, loot respawned, PvP hit landed for 45 with ammo 10->9.
+- Still missing: police cars (cops come on foot), wanted level not shared between players, no jail cell door, guards do not move from their post.

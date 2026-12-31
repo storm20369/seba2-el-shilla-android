@@ -10,7 +10,7 @@ export const LINES = {
 
 const SHIRTS = [0x2f6db5, 0x8d3d3d, 0x3f7a4a, 0x6b5a9a, 0xb8863b, 0x4a5a6a];
 
-function makeBubble(text) {
+export function makeBubble(text) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;

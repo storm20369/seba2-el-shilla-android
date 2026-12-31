@@ -32,6 +32,9 @@ const ui = new UI({
     onInteract: () => game.toggleVehicle(),
     onAction: () => game.doAction(),
     onFire: () => game.fire(),
+    onHitPlayer: (targetId, damage) => {
+      if (net) net.sendEvent('hit', { target: targetId, damage });
+    },
     onJailOther: (targetId) => {
       if (net) net.sendEvent('jail', { target: targetId });
     },
@@ -99,6 +102,9 @@ const game = new Game({
       else if (code === 'MISSED') ui.toast('مالكش حد');
       else if (code === 'COUNTER_ROBBED') ui.toast('سطوت على الخزنة');
       else if (code === 'CUFFED') ui.toast('كلبشت اللاعب');
+      else if (code === 'ALARM') ui.toast('الإنذار اشتغل… الشرطة جاية');
+      else if (code === 'ARRESTED') ui.toast('اتقبض عليك! 30 ثانية في القسم وخسرت الفلوس');
+      else if (code === 'HIT_PLAYER') ui.toast('جبت في اللاعب');
     },
     onQuality: (quality) => {
       settings.quality = quality;
@@ -183,6 +189,9 @@ function ensureNet() {
     if (!msg) return;
     if (msg.kind === 'jail' && msg.data && msg.data.target && net && msg.data.target === net.playerId) {
       game.jailSelf(30);
+    }
+    if (msg.kind === 'hit' && msg.data && msg.data.target && net && msg.data.target === net.playerId) {
+      game.damage(Number(msg.data.damage) || 20, 'player');
     }
   });
   net.on('finished', (payload) => {

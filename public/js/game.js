@@ -15,6 +15,7 @@ import { Minimap } from './minimap.js';
 import { Character } from './character.js';
 import { NpcSystem } from './npc.js';
 import { buildLandmarks } from './landmarks.js';
+import { PoliceSystem } from './police.js';
 import { QUALITY_PRESETS } from './quality.js';
 
 const WEAPONS = {
@@ -64,6 +65,11 @@ export class Game {
     this.ammo = { knife: Infinity, pistol: 24, machine: 90 };
     this.cuffs = false;
     this.jailedUntil = 0;
+    this.wanted = 0;
+    this.lastCrime = 0;
+    this.alarmUntil = 0;
+    this.police = null;
+    this.lootTimer = 0;
     this.parkedCars = [];
     this.npcs = null;
   }
@@ -186,7 +192,22 @@ export class Game {
       this.landmarks.dispose();
       this.landmarks = null;
     }
-    if (mapId === 'city') this.landmarks = buildLandmarks(this.world);
+    if (this.police) {
+      this.police.dispose();
+      this.police = null;
+    }
+    this.wanted = 0;
+    this.alarmUntil = 0;
+    if (mapId === 'city') {
+      this.landmarks = buildLandmarks(this.world);
+      this.police = new PoliceSystem({
+        RAPIER: this.RAPIER,
+        world: this.physics,
+        scene: this.scene,
+        station: { x: 93, z: 31 }
+      });
+      for (const post of this.landmarks.guardPosts) this.police.addGuard(post);
+    }
     if (mapId === 'city' || mapId === 'circuit') {
       const roads = [];
       for (let k = -3; k <= 3; k++) {
@@ -391,6 +412,7 @@ export class Game {
     const robbed = this.npcs.rob(pos);
     if (robbed) {
       this.money += robbed.money;
+      this.setWanted(1);
       if (this.hooks.onMessage) this.hooks.onMessage(robbed.type === 'normal' || robbed.type === 'runner' ? 'ROBBED_RAN' : 'ROBBED_FIGHT');
       return;
     }
@@ -438,6 +460,40 @@ export class Game {
     return this.playerVehicle;
   }
 
+  setWanted(level) {
+    const n = Math.min(5, Math.max(this.wanted, level));
+    this.wanted = n;
+    this.lastCrime = performance.now();
+    this.alarmUntil = performance.now() + 20000;
+    const pos = this.controlMode === 'foot' && this.character ? this.character.position() : this.playerVehicle ? this.playerVehicle.position() : null;
+    if (this.police && pos) this.police.dispatch(pos, n >= 3 ? 3 : 2);
+    if (this.hooks.onMessage) this.hooks.onMessage('ALARM');
+  }
+
+  arrested() {
+    if (this.jailedUntil > performance.now()) return;
+    this.jailSelf(30);
+    this.money = 0;
+    this.wanted = 0;
+    this.alarmUntil = 0;
+    if (this.police) this.police.clearCops();
+    if (this.hooks.onMessage) this.hooks.onMessage('ARRESTED');
+  }
+
+  updateLoot() {
+    const now = performance.now();
+    if (now - this.lootTimer < 1000) return;
+    this.lootTimer = now;
+    for (const p of this.landmarks.points) {
+      if (!p.taken || !p.takenAt) continue;
+      const wait = p.kind === 'rob' ? 120000 : 90000;
+      if (now - p.takenAt < wait) continue;
+      p.taken = false;
+      p.takenAt = 0;
+      if (p.mesh) p.mesh.visible = true;
+    }
+  }
+
   checkPickups() {
     if (!this.landmarks) return;
     const pos = this.character.position();
@@ -445,6 +501,7 @@ export class Game {
       if (p.taken || (p.kind !== 'weapon' && p.kind !== 'cuffs')) continue;
       if (Math.hypot(p.x - pos.x, p.z - pos.z) > p.r) continue;
       p.taken = true;
+      p.takenAt = performance.now();
       if (p.mesh) {
         p.mesh.visible = false;
       }
@@ -500,12 +557,33 @@ export class Game {
       }
     }
 
-    const end = best
+    let playerHit = null;
+    for (const [id, entry] of this.remotePlayers) {
+      const p = entry.mesh.position;
+      const dx = p.x - origin.x;
+      const dz = p.z - origin.z;
+      const d = Math.hypot(dx, dz);
+      if (d > spec.range || d < 0.3) continue;
+      const dot = (dx * dir.x + dz * dir.z) / d;
+      if (dot < 0.55) continue;
+      if (d < bestD) {
+        bestD = d;
+        playerHit = { id, x: p.x, y: p.y + 0.8, z: p.z };
+        best = null;
+      }
+    }
+
+    const end = playerHit
+      ? { x: playerHit.x, y: playerHit.y, z: playerHit.z }
+      : best
       ? { x: best.body.translation().x, y: best.body.translation().y + 0.6, z: best.body.translation().z }
       : { x: origin.x + dir.x * spec.range * 0.6, y: origin.y + 0.9, z: origin.z + dir.z * spec.range * 0.6 };
     this.showTracer(origin, end);
 
-    if (best) {
+    if (playerHit) {
+      if (this.hooks.onHitPlayer) this.hooks.onHitPlayer(playerHit.id, spec.damage);
+      if (this.hooks.onMessage) this.hooks.onMessage('HIT_PLAYER');
+    } else if (best) {
       const killed = best.hurt(spec.damage);
       if (killed) {
         this.money += best.money;
@@ -538,8 +616,10 @@ export class Game {
       if (p.kind !== 'rob' || p.taken) continue;
       if (Math.hypot(p.x - pos.x, p.z - pos.z) > p.r) continue;
       p.taken = true;
+      p.takenAt = performance.now();
       const amount = p.min + Math.floor(Math.random() * (p.max - p.min));
       this.money += amount;
+      this.setWanted(p.wanted || 2);
       return { label: p.label, amount };
     }
     return null;
@@ -593,6 +673,8 @@ export class Game {
     this.weapons = [];
     this.weapon = null;
     this.cuffs = false;
+    this.wanted = 0;
+    this.alarmUntil = 0;
     if (this.character) {
       this.character.dispose();
       this.character = null;
@@ -714,6 +796,21 @@ export class Game {
     if (this.landmarks) {
       this.landmarks.update(rawDt);
       if (this.controlMode === 'foot' && this.character) this.checkPickups();
+      this.updateLoot();
+    }
+    if (this.police) {
+      const now = performance.now();
+      if (this.wanted > 0 && now - this.lastCrime > 45000) {
+        this.wanted -= 1;
+        this.lastCrime = now;
+      }
+      this.police.update(
+        rawDt,
+        pos,
+        this.wanted,
+        () => this.arrested(),
+        (dmg) => this.damage(dmg, 'guard')
+      );
     }
     const mmNow = performance.now();
     if (this.minimap && mmNow - this.lastMinimap > 100) {
@@ -760,6 +857,8 @@ export class Game {
           weapon: this.weapon,
           ammo: this.weapon ? this.ammo[this.weapon] : 0,
           cuffs: this.cuffs,
+          wanted: this.wanted,
+          alarm: this.alarmUntil > performance.now(),
           jailed: jailed ? Math.ceil((this.jailedUntil - performance.now()) / 1000) : 0,
           mode: onFoot ? 'foot' : 'car'
         });
